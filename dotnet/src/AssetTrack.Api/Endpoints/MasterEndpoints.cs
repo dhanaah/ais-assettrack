@@ -208,7 +208,8 @@ public static class MasterEndpoints
         });
 
         // ---------------------------------------------------------------- audit log
-        g.MapGet("/audit", async (string? plant, int? limit, int? before_id, HttpContext ctx, AppDb db, AuthService auth) =>
+        foreach (var path in new[] { "/audit", "/reports/audit" })            // the console uses /reports/audit (as reports.py)
+        g.MapGet(path, async (string? plant, int? limit, int? before_id, HttpContext ctx, AppDb db, AuthService auth) =>
         {
             var p = await auth.Current(ctx); p.Require("AUDIT_LOG");
             var q = db.AuditLog.AsQueryable();

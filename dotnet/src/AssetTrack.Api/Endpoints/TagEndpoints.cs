@@ -99,7 +99,7 @@ public static class TagEndpoints
             return Results.Ok(Row.Of(await db.Tags.FindAsync(tag_no) ?? throw new ApiError(404, "Tag not found")));
         });
 
-        g.MapGet("/tag-history", async (string? plant, HttpContext ctx, AppDb db, AuthService auth) =>
+        g.MapGet("/reports/tag-history", async (string? plant, HttpContext ctx, AppDb db, AuthService auth) =>
         {
             var p = await auth.Current(ctx); Rep(p);
             var pl = p.ScopePlant(plant);
@@ -109,7 +109,7 @@ public static class TagEndpoints
             return Results.Ok(rows.Select(x => new { pallet_no = x.t.PalletNo, ts = x.t.Ts, old_tag = x.t.OldTag, new_tag = x.t.NewTag, reason = x.t.Reason, user = x.t.UserId, plant = x.HomePlant }));
         });
 
-        g.MapGet("/tag-stock", async (string? plant, HttpContext ctx, AppDb db, AuthService auth) =>
+        g.MapGet("/reports/tag-stock", async (string? plant, HttpContext ctx, AppDb db, AuthService auth) =>
         {
             var p = await auth.Current(ctx); Rep(p);
             var pl = p.ScopePlant(plant);

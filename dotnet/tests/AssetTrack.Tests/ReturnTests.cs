@@ -356,4 +356,39 @@ public class ReturnTests : IDisposable
         Assert.StartsWith("ORC-RT-AAC-", cf.GetProperty("challan_no").GetString());
         Assert.Equal(2, (await J(await Send(HttpMethod.Get, "/api/v1/picklists", hht: false))).GetArrayLength());
     }
+    [Fact]
+    public async Task Reports_dashboard_and_exports()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var c = db.Customers.Single(x => x.Code == "5501"); c.HoldingLimitDays = 20;
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00071-0000071", HomePlant = "AAC", Status = "AT_CUSTOMER", CustomerCode = "5501", DispatchDate = DateTime.UtcNow.AddDays(-45), ChallanRef = "AAC/00001" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00072-0000072", HomePlant = "AAC", Status = "AT_CUSTOMER", CustomerCode = "5501", DispatchDate = DateTime.UtcNow.AddDays(-5) });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00073-0000073", HomePlant = "AAC", Status = "AVAILABLE", LocationPlant = "AAC", Zone = "FGWH", LoadState = "LOADED" });
+            db.PalletHistory.Add(new PalletHistory { PalletNo = "AIS-AAC-RW-00072-0000072", EventType = "GATE_OUT", FromStatus = "ALLOCATED", ToStatus = "AT_CUSTOMER", PlantCode = "AAC", Ts = DateTime.UtcNow.AddDays(-5) });
+            db.ScanMisses.Add(new ScanMiss { PlantCode = "AAC", DetectedAt = "YARD", MissedPoint = "RETURN_SLIP", Action = "ALERT", ResponsibleRole = "SEC_IN" });
+            db.SaveChanges();
+        }
+        var od = await J(await Send(HttpMethod.Get, "/api/v1/reports/overdue", hht: false));
+        Assert.Equal((1, 45, 20), (od.GetArrayLength(), od[0].GetProperty("days").GetInt32(), od[0].GetProperty("limit").GetInt32()));
+        var h = await J(await Send(HttpMethod.Get, "/api/v1/reports/customer-holding", hht: false));
+        Assert.Equal((2, 1, 1, true), (h[0].GetProperty("qty").GetInt32(), h[0].GetProperty("b0_30").GetInt32(), h[0].GetProperty("b31_60").GetInt32(), h[0].GetProperty("overdue").GetBoolean()));
+        var d = await J(await Send(HttpMethod.Get, "/api/v1/dashboard", hht: false));
+        Assert.Equal((2, 1, 1), (d.GetProperty("kpis").GetProperty("at_customer").GetInt32(), d.GetProperty("kpis").GetProperty("overdue").GetInt32(), d.GetProperty("kpis").GetProperty("open_misses").GetInt32()));
+        Assert.Equal(1, d.GetProperty("trend").EnumerateArray().Sum(x => x.GetProperty("dispatched").GetInt32()));
+        var pp = await J(await Send(HttpMethod.Get, "/api/v1/reports/plant-position", hht: false));
+        Assert.Equal((2, 1), (pp.GetProperty("summary").GetProperty("at_customers").GetInt32(), pp.GetProperty("summary").GetProperty("at_home").GetInt32()));
+        Assert.Equal(1, (await J(await Send(HttpMethod.Get, "/api/v1/reports/live", hht: false))).GetArrayLength());
+        foreach (var name in new[] { "pallets", "customer-holding", "overdue", "plant-position", "missed-scans", "picklists", "return-slips", "lpn-stock", "movements", "dashboard-holding" })
+        {
+            var x = await Send(HttpMethod.Get, $"/api/v1/reports/export/{name}.xlsx", hht: false);
+            Assert.Equal(HttpStatusCode.OK, x.StatusCode);
+            var b = await x.Content.ReadAsByteArrayAsync(); Assert.Equal((byte)'P', b[0]);       // xlsx = zip
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, "/api/v1/reports/export/nope.xlsx", hht: false)).StatusCode);
+        var page = await (await Send(HttpMethod.Get, "/api/v1/reports/daily-exceptions", hht: false)).Content.ReadAsStringAsync();
+        Assert.Contains("Daily Exception Report", page); Assert.Contains("AIS-AAC-RW-00071-0000071", page);
+    }
 }

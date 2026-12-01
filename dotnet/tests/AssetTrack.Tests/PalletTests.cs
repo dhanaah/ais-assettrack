@@ -100,8 +100,8 @@ public class PalletTests : IDisposable
         Assert.Contains("is ASSIGNED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/assign-tag", new { tag_no = "1002" }))).GetProperty("detail").GetString());
         var b = await J(await Send(HttpMethod.Get, "/api/v1/tag-batches"));
         Assert.Equal(3, b[0].GetProperty("counts").GetProperty("IN_STOCK").GetInt32());
-        Assert.Equal(2, (await J(await Send(HttpMethod.Get, "/api/v1/tag-history"))).GetArrayLength());
-        Assert.Equal(1, (await J(await Send(HttpMethod.Get, "/api/v1/tag-stock"))).GetProperty("AAC").GetProperty("RETIRED").GetInt32());
+        Assert.Equal(2, (await J(await Send(HttpMethod.Get, "/api/v1/reports/tag-history"))).GetArrayLength());
+        Assert.Equal(1, (await J(await Send(HttpMethod.Get, "/api/v1/reports/tag-stock"))).GetProperty("AAC").GetProperty("RETIRED").GetInt32());
         // status: physical changes only from the HHT; AVAILABLE by hand only after repair; discontinue needs the supervisor PIN
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DAMAGED" })).StatusCode);
         Assert.Equal("DAMAGED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DAMAGED", remarks = "broken leg" }, hht: true))).GetProperty("status").GetString());
