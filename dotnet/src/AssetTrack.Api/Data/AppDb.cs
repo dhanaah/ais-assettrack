@@ -19,6 +19,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<TagBatch> TagBatches => Set<TagBatch>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<TagHistory> TagHistory => Set<TagHistory>();
+    public DbSet<ReturnSlip> ReturnSlips => Set<ReturnSlip>();
+    public DbSet<ReturnSlipLine> ReturnSlipLines => Set<ReturnSlipLine>();
+    public DbSet<GateEntry> GateEntries => Set<GateEntry>();
+    public DbSet<ScanMiss> ScanMisses => Set<ScanMiss>();
+    public DbSet<RetryQueue> RetryQueue => Set<RetryQueue>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -68,6 +73,15 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Tag>().HasIndex(x => x.PlantCode); b.Entity<Tag>().HasIndex(x => x.PalletNo);
         b.Entity<TagHistory>().ToTable("tag_history").HasKey(x => x.Id);
         b.Entity<TagHistory>().HasIndex(x => x.PalletNo);
+        b.Entity<ReturnSlip>().ToTable("return_slips").HasKey(x => x.SlipNo);
+        b.Entity<ReturnSlip>().HasIndex(x => x.PlantCode); b.Entity<ReturnSlip>().HasIndex(x => x.Status);
+        b.Entity<ReturnSlipLine>().ToTable("return_slip_lines").HasKey(x => x.Id);
+        b.Entity<ReturnSlipLine>().HasIndex(x => new { x.SlipNo, x.PalletNo }).IsUnique().HasDatabaseName("uq_rs_pallet");
+        b.Entity<GateEntry>().ToTable("gate_entries").HasKey(x => x.EntryNo);
+        b.Entity<GateEntry>().HasIndex(x => x.RefNo); b.Entity<GateEntry>().HasIndex(x => x.CreatedAt);
+        b.Entity<ScanMiss>().ToTable("scan_misses").HasKey(x => x.Id);
+        b.Entity<ScanMiss>().HasIndex(x => x.Ts); b.Entity<ScanMiss>().HasIndex(x => x.PalletNo);
+        b.Entity<RetryQueue>().ToTable("retry_queue").HasKey(x => x.Id);
         b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
         b.Entity<PalletType>().ToTable("pallet_types").HasKey(x => x.Code);
         b.Entity<Pallet>().ToTable("pallets").HasKey(x => x.PalletNo);

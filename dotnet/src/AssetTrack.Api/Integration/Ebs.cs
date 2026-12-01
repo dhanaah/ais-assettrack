@@ -55,4 +55,52 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
         }
         catch (Exception e) { Log("CHALLAN", k.PicklistNo, false, e.Message, payload); return (false, null, e.Message); }
     }
+    void LogSys(string sys, string op, string reference, bool ok, string msg, object? req = null, object? resp = null) =>
+        db.IntegrationLogs.Add(new IntegrationLog { System = sys, Op = op, Ref = reference, Ok = ok ? 1 : 0, Message = msg.Length > 500 ? msg[..500] : msg,
+            Request = req is null ? null : JsonSerializer.Serialize(req), Response = resp is null ? null : JsonSerializer.Serialize(resp) });
+
+    public void QueueRetry(string kind, string reference, string error)
+    {
+        var q = db.RetryQueue.Local.FirstOrDefault(x => x.Kind == kind && x.Ref == reference && x.Status == "PENDING")
+                ?? db.RetryQueue.FirstOrDefault(x => x.Kind == kind && x.Ref == reference && x.Status == "PENDING");
+        if (q is null) { q = new RetryQueue { Kind = kind, Ref = reference }; db.RetryQueue.Add(q); }
+        q.LastError = error.Length > 500 ? error[..500] : error;
+    }
+
+    /// <summary>GCS inward for a vehicle bringing pallets in (plant GCS endpoint /inward). (ok, gcs no., message)</summary>
+    public async Task<(bool Ok, string? No, string Msg)> CreateGcsInward(string reference, string plant, string? vehicle, int qty, string? party)
+    {
+        var payload = new { slip_no = reference, vehicle, qty, customer = party };
+        switch (Mode)
+        {
+            case "OFF": LogSys("GCS", "IN_CREATE", reference, false, "OFF", payload); return (false, null, "GCS unavailable - manual gate-pass mode");
+            case "STUB":
+                var g = $"GCS-I-{plant}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 100000:D5}";
+                LogSys("GCS", "IN_CREATE", reference, true, "stub", payload, new { gcs = g }); return (true, g, "stub");
+        }
+        try
+        {
+            var ep = (await db.Plants.FindAsync(plant))?.GcsEndpoint ?? throw new InvalidOperationException("plant GCS endpoint not set");
+            var resp = await Post(ep.TrimEnd('/') + "/inward", payload);
+            var no = resp["gcs_no"]?.ToString();
+            LogSys("GCS", "IN_CREATE", reference, true, "ok", payload, resp); return (true, no, "ok");
+        }
+        catch (Exception e) { LogSys("GCS", "IN_CREATE", reference, false, e.Message, payload); return (false, null, e.Message); }
+    }
+
+    public async Task CloseGcsInward(ReturnSlip sl, int received)
+    {
+        if (Mode == "LIVE")
+        {
+            try
+            {
+                var ep = (await db.Plants.FindAsync(sl.PlantCode))?.GcsEndpoint ?? throw new InvalidOperationException("plant GCS endpoint not set");
+                await Post(ep.TrimEnd('/') + $"/inward/{sl.GcsInNo}/close", new { qty = received });
+                LogSys("GCS", "IN_CLOSE", sl.SlipNo, true, "ok");
+            }
+            catch (Exception e) { LogSys("GCS", "IN_CLOSE", sl.SlipNo, false, e.Message); QueueRetry("GCS_IN_CLOSE", sl.SlipNo, e.Message); }
+            return;
+        }
+        LogSys("GCS", "IN_CLOSE", sl.SlipNo, Mode == "STUB", $"{Mode.ToLowerInvariant()} qty={received}");
+    }
 }

@@ -422,3 +422,96 @@ public class TagHistory
     public string? Reason { get; set; }
     public string? UserId { get; set; }
 }
+
+/// <summary>Return slip: Option A (customer HHT, pallets listed) or B2 (count made at the IN gate, pallets scanned at the yard).
+/// OPEN / PENDING_VERIFICATION / IN_GATE / RECEIVING / CLOSED.</summary>
+public class ReturnSlip
+{
+    public string SlipNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string CustomerCode { get; set; } = "";
+    public string Mode { get; set; } = "B2";
+    public string? VehicleNo { get; set; }
+    public string? CustomerChallanNo { get; set; }
+    public DateTime? CustomerChallanDate { get; set; }
+    public string? DriverName { get; set; }
+    public string? DriverMobile { get; set; }
+    public string Source { get; set; } = "HHT";
+    public int DeclaredQty { get; set; }
+    public string Status { get; set; } = "OPEN";
+    public string? GcsInNo { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ClosedAt { get; set; }
+    public string? Remarks { get; set; }
+    public string? DocPallets { get; set; }
+    public string? DocUnread { get; set; }
+    public string? DocText { get; set; }
+    public int? DocReadQty { get; set; }
+    public string? DocTypes { get; set; }
+    public int? DocTotal { get; set; }
+    public string? DocPhotos { get; set; }
+}
+
+public class ReturnSlipLine
+{
+    public int Id { get; set; }
+    public string SlipNo { get; set; } = "";
+    public string PalletNo { get; set; } = "";
+    public bool Declared { get; set; } = true;
+    public bool Received { get; set; }
+    public string? Exception { get; set; }
+    public bool Resolved { get; set; }
+}
+
+/// <summary>IN-gate inward register: one entry (and one GCS inward) per vehicle document - slip A / B or other plant's challan.</summary>
+public class GateEntry
+{
+    public string EntryNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string RefNo { get; set; } = "";
+    public string? FromParty { get; set; }
+    public string? VehicleNo { get; set; }
+    public int Qty { get; set; }
+    public string? GcsInNo { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? YardClosedAt { get; set; }
+}
+
+/// <summary>A scan point was skipped; found at the next one. Alert + record (+ safe auto-correct).</summary>
+public class ScanMiss
+{
+    public int Id { get; set; }
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string? PlantCode { get; set; }
+    public string? PalletNo { get; set; }
+    public string? LpnNo { get; set; }
+    public string DetectedAt { get; set; } = "";
+    public string MissedPoint { get; set; } = "";
+    public string? FoundStatus { get; set; }
+    public string? ExpectedStatus { get; set; }
+    public string? LastRef { get; set; }
+    public string? CurrentRef { get; set; }
+    public string Action { get; set; } = "";
+    public string? Message { get; set; }
+    public string? UserId { get; set; }
+    public string? DeviceId { get; set; }
+    public string? ResponsibleRole { get; set; }
+    public bool Resolved { get; set; }
+    public string? ResolvedBy { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+    public string? Resolution { get; set; }
+}
+
+public class RetryQueue
+{
+    public int Id { get; set; }
+    public string Kind { get; set; } = "";
+    public string Ref { get; set; } = "";
+    public DateTime Created { get; set; } = DateTime.UtcNow;
+    public int Attempts { get; set; }
+    public string? LastError { get; set; }
+    public string Status { get; set; } = "PENDING";
+}

@@ -30,6 +30,7 @@ builder.Services.AddScoped<AssetTrack.Api.Documents.GatePassPdf>();
 builder.Services.AddScoped<AssetTrack.Api.Documents.ChallanPdf>();
 builder.Services.AddSingleton<AssetTrack.Api.Documents.PlantPrinter>();
 builder.Services.AddScoped<AssetTrack.Api.Integration.Ebs>();
+builder.Services.AddScoped<AssetTrack.Api.Returns.Slips>();
 builder.Services.AddHttpClient("ebs");
 builder.Services.AddScoped<AssetTrack.Api.Documents.PdiSheetPdf>();
 builder.Services.AddScoped<AssetTrack.Api.Gcs.GcsInbox>();
@@ -62,11 +63,12 @@ BenchEndpoints.Map(app);
 PdiEndpoints.Map(app);
 LoadingEndpoints.Map(app);
 TagEndpoints.Map(app);
+ReturnEndpoints.Map(app);
 app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.13";
+    public const string Version = "2.0.0-alpha.14";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>
