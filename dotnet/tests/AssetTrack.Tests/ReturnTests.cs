@@ -285,7 +285,7 @@ public class ReturnTests : IDisposable
             var db = s.ServiceProvider.GetRequiredService<AppDb>();
             db.Lpns.Add(new Lpn { LpnNo = "OLD1", PlantCode = "AAC", PartNo = "FG.1", Qty = 4 });                                  // gone from WMS -> MISSING
             db.Lpns.Add(new Lpn { LpnNo = "R1", PlantCode = "AAC", PartNo = "FG.1", Qty = 8, Status = "RESERVED", ReservedFor = "PL-9", ReservedAt = DateTime.UtcNow });
-            db.Lpns.Add(new Lpn { LpnNo = "PK1", PlantCode = "AAC", PartNo = "FG.1", Qty = 8, Status = "PICKED", PicklistNo = "PL-9" });
+            db.Lpns.Add(new Lpn { LpnNo = "PK1", PlantCode = "AAC", PartNo = "FG.1", Qty = 8, Status = "PICKED", PicklistNo = "PL-9", ReservedFor = "PL-9" });
             db.SaveChanges();
         }
         Assert.True((await J(await Send(HttpMethod.Get, "/api/v1/wms/status", hht: false))).GetProperty("stale").GetBoolean());
