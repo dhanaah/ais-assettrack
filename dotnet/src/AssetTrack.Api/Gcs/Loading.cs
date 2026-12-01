@@ -166,7 +166,10 @@ public class Loading(AppDb db, PdiMatch match, ServerOptions opt)
             foreach (var g in gl.Where(g => g.PalletNo == pal.PalletNo))
                 if (!await db.PickListLpns.AnyAsync(x => x.PicklistNo == no && x.LpnNo == g.LpnNo))
                     db.PickListLpns.Add(new PickListLpn { PicklistNo = no, LpnNo = g.LpnNo, PalletNo = pal.PalletNo, PartNo = g.PartNo, Qty = g.Qty ?? 0, UserId = p.User.UserId });
-            pal.PicklistNo = no; pal.UpdatedAt = DateTime.UtcNow;
+            if (pal.Status != "ALLOCATED")
+                db.PalletHistory.Add(new PalletHistory { PalletNo = pal.PalletNo, EventType = "DOCK_SCAN", FromStatus = pal.Status, ToStatus = "ALLOCATED",
+                                                         PlantCode = k.PlantCode, RefDoc = k.GcsNo ?? no, UserId = p.User.UserId });
+            pal.Status = "ALLOCATED"; pal.PicklistNo = no; pal.UpdatedAt = DateTime.UtcNow;
         }
         if (l is null) throw new ApiError(400, $"{ShortRef(pal.PalletNo)} is not prepared for this vehicle - keep it off");
         var dup = l.LoadedAt != null;

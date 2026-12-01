@@ -66,6 +66,10 @@ public class LoadingTests : IDisposable
     static string Qr(int n) => $"{{\"uniquePalletID\":\"AIS-AAC-RW-0000{n}-000000{n}\",\"ownerPlant\":\"AAC\",\"palletType\":\"RW\",\"mfgDate\":\"2026-08-27\"}}";
 
     [Fact]
+    public void Amount_in_words_indian() =>
+        Assert.Equal("Three Lakh Sixty Four Thousand Two Hundred Ninety Four and paise Ninety One only", AssetTrack.Api.Documents.Mm.AmountInWords(364294.91));
+
+    [Fact]
     public void Gate_qr_signature_same_as_python() => Assert.Equal("EE4F4F1B", Loading.Sig("AIS1|GCS|X", "secret"));
 
     [Fact]
@@ -101,5 +105,21 @@ public class LoadingTests : IDisposable
         Assert.StartsWith("AIS1|GCS|FGCHN2627/70|AAC|", r2.GetProperty("gcs_qr").GetString());
         var dup = await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{no}/load", new { scanned = Qr(2) }));
         Assert.True(dup.GetProperty("duplicate").GetBoolean());
+
+        // gate pass PDF with the QR, saved for the build artifacts
+        var pdf = await Send(HttpMethod.Get, $"/api/v1/picklists/{no}/gcs.pdf", hht: false);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
+        var bytes = await pdf.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
+        Directory.CreateDirectory("pdf-out"); File.WriteAllBytes("pdf-out/gate_pass_sample.pdf", bytes);
+
+        // OUT gate: GCS QR refused, challan accepted once, pallets go AT_CUSTOMER
+        Assert.Contains("scan the CHALLAN QR, not the GCS", (await J(await Send(HttpMethod.Post, "/api/v1/gate-out/scan", new { scanned = r2.GetProperty("gcs_qr").GetString() }))).GetProperty("detail").GetString());
+        var go = await J(await Send(HttpMethod.Post, "/api/v1/gate-out/scan", new { scanned = "CHL|AAC/00001" }));
+        Assert.Equal("DISPATCHED", go.GetProperty("status").GetString());
+        Assert.Contains("not approved", (await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{no}/gate-out", new { scanned = "AAC/00001" }))).GetProperty("detail").GetString());
+        using var sc = app.Services.CreateScope();
+        var pal = await sc.ServiceProvider.GetRequiredService<AppDb>().Pallets.FindAsync("AIS-AAC-RW-00001-0000001");
+        Assert.Equal("AT_CUSTOMER", pal!.Status);
     }
 }

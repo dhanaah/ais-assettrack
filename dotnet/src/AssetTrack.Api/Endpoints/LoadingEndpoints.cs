@@ -38,6 +38,36 @@ public static class LoadingEndpoints
             return Results.Ok(await ld.Load(k, body.scanned, p, ctx, auth));
         });
 
+        g.MapPost("/gate-out/scan", async (GateOutIn body, HttpContext ctx, AuthService auth, GateOut go) =>
+        {
+            var p = await auth.Current(ctx); p.RequireHht("OUT_GATE_SCAN");
+            return Results.Ok(await go.Scan(body, p, ctx, auth));
+        });
+
+        g.MapPost("/picklists/{no}/gate-out", async (string no, GateOutIn body, HttpContext ctx, AppDb db, AuthService auth, GateOut go) =>
+        {
+            var p = await auth.Current(ctx); p.RequireHht("OUT_GATE_SCAN");
+            var k = await db.PickLists.FindAsync(no) ?? throw new ApiError(404, "Not found");
+            p.RequirePlant(k.PlantCode);
+            return Results.Ok(await go.Out(k, body, p, ctx, auth));
+        });
+
+        // gate pass PDF: with the OUT-gate QR only when loading is finished (APPROVED / DISPATCHED / CLOSED, or LINKED to a finished trip)
+        g.MapGet("/picklists/{no}/gcs.pdf", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld, AssetTrack.Api.Documents.GatePassPdf pdf) =>
+        {
+            var p = await auth.Current(ctx);
+            var k = await db.PickLists.FindAsync(no);
+            if (k?.GcsNo is null) throw new ApiError(404, "GCS not found");
+            p.RequirePlant(k.PlantCode);
+            string[] doneSt = ["APPROVED", "DISPATCHED", "CLOSED"];
+            var ok = doneSt.Contains(k.Status) || k.Status == "LINKED" && k.LinkedPicklist != null && await db.PickLists.FindAsync(k.LinkedPicklist) is { } t && doneSt.Contains(t.Status);
+            var n = await db.PickListLines.CountAsync(x => x.PicklistNo == no);
+            var data = await pdf.Build(k, p.User, ok ? ld.GcsQr(k, n) : null);
+            var name = $"GCS_{k.GcsNo.Replace("/", "-")}{(ok ? "" : "_PREVIEW")}.pdf";
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.File(data, "application/pdf", name, enableRangeProcessing: false);
+        });
+
         g.MapPost("/picklists/{no}/confirm", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld) =>
         {
             var p = await auth.Current(ctx); p.RequireHht();
