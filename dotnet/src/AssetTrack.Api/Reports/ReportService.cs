@@ -176,7 +176,7 @@ public class ReportService(AppDb db, Wms wms)
             else if (h.FromStatus is "AT_CUSTOMER" or "IN_RETURN" && home.Contains(h.ToStatus) && outAt.Remove(h.PalletNo, out var o))
             {
                 var d = (int)(h.Ts - o).TotalDays; var m = h.Ts.ToString("MMM-yy", CultureInfo.InvariantCulture);
-                var t = turn.GetValueOrDefault(m, (0, 0, 0, h.Ts.ToString("yyyyMM"))); turn[m] = (t.N + 1, t.Days + d, Math.Max(t.Max, d), t.K);
+                var t = turn.TryGetValue(m, out var tt) ? tt : (N: 0, Days: 0, Max: 0, K: h.Ts.ToString("yyyyMM")); turn[m] = (t.N + 1, t.Days + d, Math.Max(t.Max, d), t.K);
             }
         }
         var turnaround = turn.OrderBy(x => x.Value.K).TakeLast(6).Select(x => new { month = x.Key, cycles = x.Value.N, avg_days = Math.Round(x.Value.Days / (double)x.Value.N, 1), max_days = x.Value.Max }).ToList();
