@@ -76,6 +76,7 @@ public class PdiSheetPdf(AppDb db, PdiMatch match, GcsApply apply)
         void Fit(string s, double x, double yy, double w, double size, bool bold, XColor c)
         {
             var f = F(size, bold);
+            while (size > 6 && g.MeasureString(s, f).Width > w - M(2)) { size -= 0.3; f = F(size, bold); }   // shrink first, cut last
             while (s.Length > 0 && g.MeasureString(s, f).Width > w - M(2)) s = s[..^1];
             g.DrawString(s, f, new XSolidBrush(c), x, yy);
         }
