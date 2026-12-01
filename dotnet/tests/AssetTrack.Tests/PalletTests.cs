@@ -40,9 +40,10 @@ public class PalletTests : IDisposable
         r.Headers.Authorization = new("Bearer", t);
         tok = (await J(await c.SendAsync(r))).GetProperty("token").GetString()!;
     }
-    Task<HttpResponseMessage> Send(HttpMethod m, string url, object? body = null)
+    Task<HttpResponseMessage> Send(HttpMethod m, string url, object? body = null, bool hht = false)
     {
         var r = new HttpRequestMessage(m, url); r.Headers.Authorization = new("Bearer", tok);
+        if (hht) { r.Headers.Add("x-device", "HHT"); r.Headers.Add("x-device-id", "HHT-07"); }
         if (body != null) r.Content = JsonContent.Create(body);
         return c.SendAsync(r);
     }
@@ -77,5 +78,38 @@ public class PalletTests : IDisposable
         var t = await J(await Send(HttpMethod.Post, "/api/v1/transporters", new { code = "srt", name = "Sri Ragavendra Transport", plant_codes = "AAC" }));
         Assert.Equal("SRT", t.GetProperty("code").GetString());
         Assert.Equal(1, (await J(await Send(HttpMethod.Get, "/api/v1/transporters"))).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Tags_and_manual_status()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var u = db.Users.Single(x => x.UserId == "admin"); u.SupervisorAllowed = true; u.SupervisorPinHash = AssetTrack.Api.Security.AuthService.HashPw("4321");
+            db.SaveChanges();
+        }
+        var pal = (await J(await Send(HttpMethod.Post, "/api/v1/pallets", new { home_plant = "AAC", pallet_type = "RW" }))).GetProperty("pallet_no").GetString();
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, "/api/v1/tag-batches", new { batch_no = "B1", plant_code = "AAC", tag_from = 1001, tag_to = 1005 })).StatusCode);
+        Assert.Contains("already exist", (await J(await Send(HttpMethod.Post, "/api/v1/tag-batches", new { batch_no = "B2", plant_code = "AAC", tag_from = 1005, tag_to = 1006 }))).GetProperty("detail").GetString());
+        await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/assign-tag", new { tag_no = "1001" });
+        var r = await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/assign-tag", new { tag_no = "1002", reason = "DAMAGED TAG" }));
+        Assert.Equal("1002", r.GetProperty("current_tag").GetString());
+        Assert.Equal("RETIRED", (await J(await Send(HttpMethod.Get, "/api/v1/tags/1001"))).GetProperty("status").GetString());
+        Assert.Contains("is ASSIGNED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/assign-tag", new { tag_no = "1002" }))).GetProperty("detail").GetString());
+        var b = await J(await Send(HttpMethod.Get, "/api/v1/tag-batches"));
+        Assert.Equal(3, b[0].GetProperty("counts").GetProperty("IN_STOCK").GetInt32());
+        Assert.Equal(2, (await J(await Send(HttpMethod.Get, "/api/v1/tag-history"))).GetArrayLength());
+        Assert.Equal(1, (await J(await Send(HttpMethod.Get, "/api/v1/tag-stock"))).GetProperty("AAC").GetProperty("RETIRED").GetInt32());
+        // status: physical changes only from the HHT; AVAILABLE by hand only after repair; discontinue needs the supervisor PIN
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DAMAGED" })).StatusCode);
+        Assert.Equal("DAMAGED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DAMAGED", remarks = "broken leg" }, hht: true))).GetProperty("status").GetString());
+        Assert.Equal("UNDER_REPAIR", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "under_repair" }, hht: true))).GetProperty("status").GetString());
+        Assert.Contains("manually", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "AT_CUSTOMER" }, hht: true))).GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DISCONTINUED", supervisor_pin = "0000" })).StatusCode);
+        var d = await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DISCONTINUED", supervisor_pin = "4321" }));
+        Assert.Equal("DISCONTINUED", d.GetProperty("status").GetString());
+        Assert.Contains("cannot go DISCONTINUED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "AVAILABLE" }, hht: true))).GetProperty("detail").GetString());
     }
 }

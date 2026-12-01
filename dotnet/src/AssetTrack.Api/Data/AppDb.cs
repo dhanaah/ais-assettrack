@@ -16,6 +16,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
     public DbSet<IntegrationLog> IntegrationLogs => Set<IntegrationLog>();
+    public DbSet<TagBatch> TagBatches => Set<TagBatch>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<TagHistory> TagHistory => Set<TagHistory>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -60,6 +63,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Setting>().ToTable("settings").HasKey(x => x.Key);
         b.Entity<AuditLog>().ToTable("audit_log").HasKey(x => x.Id);
         b.Entity<IntegrationLog>().ToTable("integration_log").HasKey(x => x.Id);
+        b.Entity<TagBatch>().ToTable("tag_batches").HasKey(x => x.BatchNo);
+        b.Entity<Tag>().ToTable("tags").HasKey(x => x.TagNo);
+        b.Entity<Tag>().HasIndex(x => x.PlantCode); b.Entity<Tag>().HasIndex(x => x.PalletNo);
+        b.Entity<TagHistory>().ToTable("tag_history").HasKey(x => x.Id);
+        b.Entity<TagHistory>().HasIndex(x => x.PalletNo);
         b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
         b.Entity<PalletType>().ToTable("pallet_types").HasKey(x => x.Code);
         b.Entity<Pallet>().ToTable("pallets").HasKey(x => x.PalletNo);

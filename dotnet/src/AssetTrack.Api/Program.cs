@@ -61,11 +61,12 @@ GcsEndpoints.Map(app);
 BenchEndpoints.Map(app);
 PdiEndpoints.Map(app);
 LoadingEndpoints.Map(app);
+TagEndpoints.Map(app);
 app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.12";
+    public const string Version = "2.0.0-alpha.13";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>

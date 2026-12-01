@@ -386,3 +386,39 @@ public class IntegrationLog
     public string? Request { get; set; }
     public string? Response { get; set; }
 }
+
+public class TagBatch
+{
+    public string BatchNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public int TagFrom { get; set; }
+    public int TagTo { get; set; }
+    public string? Vendor { get; set; }
+    public DateTime? ReceivedDate { get; set; }
+    public string? ReceivedBy { get; set; }
+    public string Status { get; set; } = "IN_STOCK";
+    public string? Notes { get; set; }
+}
+
+/// <summary>One row per physical barcode tag; tag_no is the scanned value. IN_STOCK / ASSIGNED / RETIRED.</summary>
+public class Tag
+{
+    public string TagNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string? BatchNo { get; set; }
+    public string Status { get; set; } = "IN_STOCK";
+    public string? PalletNo { get; set; }
+    public DateTime? AssignedAt { get; set; }
+    public DateTime? RetiredAt { get; set; }
+}
+
+public class TagHistory
+{
+    public int Id { get; set; }
+    public string PalletNo { get; set; } = "";
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string? OldTag { get; set; }
+    public string? NewTag { get; set; }
+    public string? Reason { get; set; }
+    public string? UserId { get; set; }
+}
