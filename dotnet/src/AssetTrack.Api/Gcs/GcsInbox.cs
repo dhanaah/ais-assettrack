@@ -60,6 +60,8 @@ public class FtpSource(ILogger<FtpSource> log) : IGcsSource
         c.Config.ConnectTimeout = 20000; c.Config.ReadTimeout = 20000; c.Config.DataConnectionConnectTimeout = 20000;
         if (cfg.Tls) { c.Config.EncryptionMode = FtpEncryptionMode.Explicit; c.ValidateCertificate += (_, e) => e.Accept = true; }
         try { await c.Connect(); }
+        catch (FtpSecurityNotAvailableException e)
+        { throw new InvalidOperationException($"FTP server {cfg.Host} does not accept FTPS (it answered '{Trim(e.InnerException?.Message ?? e.Message)}') - untick FTPS (TLS), Save and read again"); }
         catch (FtpAuthenticationException e) when (cfg.Tls && !e.Message.Contains("Login", StringComparison.OrdinalIgnoreCase) || cfg.Tls && e.CompletionCode == "530" && e.Message.Contains("USER and PASS"))
         { throw new InvalidOperationException($"FTP server {cfg.Host} does not accept FTPS (it answered '{Trim(e.Message)}') - untick FTPS (TLS), Save and read again"); }
         catch (FtpAuthenticationException e)
