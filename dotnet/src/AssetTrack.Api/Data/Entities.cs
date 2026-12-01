@@ -311,3 +311,21 @@ public class GcsLpn
     public int? Qty { get; set; }
     public string? Subinventory { get; set; }
 }
+
+/// <summary>PDI check sheet of a Bench trip: one row per part card, kept equal to the Bench.</summary>
+public class BenchTripCard
+{
+    public int Id { get; set; }
+    public string TripNo { get; set; } = "";
+    public string LpnNo { get; set; } = "";
+    public string? PartNo { get; set; }
+    public int? Qty { get; set; }
+    public DateTime AddedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? RemovedAt { get; set; }
+    public string? PdiStatus { get; set; }
+    public string? PdiReason { get; set; }
+    public string? PalletRef { get; set; }
+    public string? Inspector { get; set; }
+    public string? Checks { get; set; }
+    public string? Segment { get; set; }
+}
