@@ -26,7 +26,7 @@ public class ReturnTests : IDisposable
             b.UseSetting("ConnectionStrings:AssetTrack", $"Data Source={dbFile}");
             b.UseSetting("Database:Provider", "Sqlite");
             b.UseSetting("AssetTrack:JwtSecret", Secret);
-            b.UseSetting("AssetTrack:GcsScheduler", "0"); b.UseSetting("AssetTrack:BenchScheduler", "0");
+            b.UseSetting("AssetTrack:GcsScheduler", "0"); b.UseSetting("AssetTrack:BenchScheduler", "0"); b.UseSetting("AssetTrack:RetryJob", "0");
         });
         c = app.CreateClient();
         using var s = app.Services.CreateScope();
@@ -275,5 +275,44 @@ public class ReturnTests : IDisposable
         Assert.Equal(("CONFIRMED", "FG WH OE", "D1", "PDI_OK"), (db2.Lpns.Find("M1")!.TxnState, db2.Lpns.Find("M1")!.Subinventory, db2.Lpns.Find("M1")!.Locator, db2.Lpns.Find("M1")!.Status));
         Assert.Equal(2, db2.LpnTxns.Count(t => t.PicklistNo == "PL-2" && t.Status == "CONFIRMED"));
         Assert.Equal(20, db2.BlanketOrders.Find(7)!.ReleasedQty);
+    }
+    [Fact]
+    public async Task Wms_stock_upload_and_parts_masters()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.Lpns.Add(new Lpn { LpnNo = "OLD1", PlantCode = "AAC", PartNo = "FG.1", Qty = 4 });                                  // gone from WMS -> MISSING
+            db.Lpns.Add(new Lpn { LpnNo = "R1", PlantCode = "AAC", PartNo = "FG.1", Qty = 8, Status = "RESERVED", ReservedFor = "PL-9", ReservedAt = DateTime.UtcNow });
+            db.Lpns.Add(new Lpn { LpnNo = "PK1", PlantCode = "AAC", PartNo = "FG.1", Qty = 8, Status = "PICKED", PicklistNo = "PL-9" });
+            db.SaveChanges();
+        }
+        Assert.True((await J(await Send(HttpMethod.Get, "/api/v1/wms/status", hht: false))).GetProperty("stale").GetBoolean());
+        var csv = "LPN,PART_NO,PART_DESC,QTY,SUBINVENTORY,LOCATOR,PALLET_NO\r\nN1,FG.1,\"Windshield, front\",40,FG-STORE,A-01,\r\nR1,FG.1,,8,FG-STORE,,\r\nPK1,FG.2,,9,FG-STORE,,\r\n,FG.3,,1,,,\r\n";
+        var form = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csv)), "file", "stock.csv" } };
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/wms/upload") { Content = form };
+        req.Headers.Authorization = new("Bearer", tok); req.Headers.Add("x-plant", "AAC");
+        var up = await J(await c.SendAsync(req));
+        Assert.Equal((3, 1, 1, 1, 1), (up.GetProperty("rows").GetInt32(), up.GetProperty("bad_rows").GetInt32(), up.GetProperty("new").GetInt32(), up.GetProperty("missing").GetInt32(), up.GetProperty("protected").GetInt32()));
+        Assert.Contains("in process (PICKED)", up.GetProperty("warnings")[0].GetString());
+        Assert.False((await J(await Send(HttpMethod.Get, "/api/v1/wms/status", hht: false))).GetProperty("stale").GetBoolean());
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            Assert.Equal(("AVAILABLE", "Windshield, front", 40), (db.Lpns.Find("N1")!.Status, db.Lpns.Find("N1")!.PartDesc, db.Lpns.Find("N1")!.Qty));
+            Assert.Equal("MISSING", db.Lpns.Find("OLD1")!.Status);
+            Assert.Equal(("PICKED", "FG.1"), (db.Lpns.Find("PK1")!.Status, db.Lpns.Find("PK1")!.PartNo));
+        }
+        // blanket + open qty / free stock, sub-inventory rule
+        var b = await J(await Send(HttpMethod.Post, "/api/v1/blankets", new { plant_code = "AAC", customer_code = "5501", part_no = "FG.1", blanket_no = "BO-9", po_number = "PO-9", schedule_qty = 100 }, hht: false));
+        var bl = await J(await Send(HttpMethod.Get, "/api/v1/blankets", hht: false));
+        Assert.Equal((100, 40), (bl[0].GetProperty("open_qty").GetInt32(), bl[0].GetProperty("free_stock").GetInt32()));
+        Assert.Equal("FG WH OE", (await J(await Send(HttpMethod.Post, "/api/v1/subinv-rules", new { plant_code = "AAC", ok_subinv = "FG WH OE", customer_code = "" }, hht: false))).GetProperty("ok_subinv").GetString());
+        // reservations + release with PIN
+        var rs = await J(await Send(HttpMethod.Get, "/api/v1/reservations", hht: false));
+        Assert.Equal(("PL-9", 1, 1), (rs[0].GetProperty("picklist_no").GetString(), rs[0].GetProperty("reserved_lpn").GetInt32(), rs[0].GetProperty("picked_lpn").GetInt32()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/api/v1/lpns/R1/release", new { supervisor_pin = "0000", reason = "x" }, hht: false)).StatusCode);
+        Assert.Equal("AVAILABLE", (await J(await Send(HttpMethod.Post, "/api/v1/lpns/R1/release", new { supervisor_pin = "2468", reason = "list cancelled" }, hht: false))).GetProperty("status").GetString());
     }
 }

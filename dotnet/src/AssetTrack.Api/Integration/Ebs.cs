@@ -88,7 +88,7 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
         catch (Exception e) { LogSys("GCS", "IN_CREATE", reference, false, e.Message, payload); return (false, null, e.Message); }
     }
 
-    public async Task CloseGcsInward(ReturnSlip sl, int received)
+    public async Task<bool> CloseGcsInward(ReturnSlip sl, int received, bool queueOnFail = true)
     {
         if (Mode == "LIVE")
         {
@@ -96,12 +96,12 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
             {
                 var ep = (await db.Plants.FindAsync(sl.PlantCode))?.GcsEndpoint ?? throw new InvalidOperationException("plant GCS endpoint not set");
                 await Post(ep.TrimEnd('/') + $"/inward/{sl.GcsInNo}/close", new { qty = received });
-                LogSys("GCS", "IN_CLOSE", sl.SlipNo, true, "ok");
+                LogSys("GCS", "IN_CLOSE", sl.SlipNo, true, "ok"); return true;
             }
-            catch (Exception e) { LogSys("GCS", "IN_CLOSE", sl.SlipNo, false, e.Message); QueueRetry("GCS_IN_CLOSE", sl.SlipNo, e.Message); }
-            return;
+            catch (Exception e) { LogSys("GCS", "IN_CLOSE", sl.SlipNo, false, e.Message); if (queueOnFail) QueueRetry("GCS_IN_CLOSE", sl.SlipNo, e.Message); return false; }
         }
         LogSys("GCS", "IN_CLOSE", sl.SlipNo, Mode == "STUB", $"{Mode.ToLowerInvariant()} qty={received}");
+        return true;
     }
     async Task<JsonObject> Get(string url, string query)
     {
@@ -181,4 +181,33 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
         }
         catch (Exception e) { LogSys("EBS", "SO_CREATE", k.PicklistNo, false, e.Message, payload); return (false, null, e.Message); }
     }
+    /// <summary>WMS on-hand stock of a plant from EBS (STUB returns what AssetTrack already holds, so test data stays stable).</summary>
+    public async Task<(bool Ok, List<Dictionary<string, object?>>? Rows, string Msg)> PullWmsStock(string plant)
+    {
+        switch (Mode)
+        {
+            case "OFF": LogSys("EBS", "WMS_PULL", plant, false, "OFF"); return (false, null, "EBS unavailable - upload the WMS Excel instead");
+            case "STUB":
+                var rows = db.Lpns.Where(l => l.PlantCode == plant && (l.Status == "AVAILABLE" || l.Status == "RESERVED" || l.Status == "PICKED" || l.Status == "PDI_OK")).ToList()
+                    .Select(l => new Dictionary<string, object?> { ["LPN"] = l.LpnNo, ["PART_NO"] = l.PartNo, ["QTY"] = l.Qty, ["SUBINVENTORY"] = l.WmsSubinv ?? l.Subinventory,
+                        ["LOCATOR"] = l.Locator, ["PALLET_NO"] = l.PalletNo, ["PART_DESC"] = l.PartDesc }).ToList();
+                LogSys("EBS", "WMS_PULL", plant, true, $"stub {rows.Count} rows"); return (true, rows, "stub");
+        }
+        try
+        {
+            var url = Cfg("EbsWmsStockUrl", "PALLET_EBS_WMS_STOCK_URL") ?? throw new InvalidOperationException("Integration:EbsWmsStockUrl not set");
+            var org = (await db.Plants.FindAsync(plant))?.EbsOrgId ?? plant;
+            var c = http.CreateClient("ebs");
+            var req = new HttpRequestMessage(HttpMethod.Get, url + (url.Contains('?') ? "&" : "?") + "org=" + Uri.EscapeDataString(org));
+            if (Cfg("EbsAuth", "PALLET_EBS_AUTH") is { } a) req.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(a)));
+            var r = await c.SendAsync(req); r.EnsureSuccessStatusCode();
+            var node = JsonNode.Parse(await r.Content.ReadAsStringAsync());
+            var arr = node as JsonArray ?? node?["rows"] as JsonArray ?? [];
+            var rows = arr.OfType<JsonObject>().Select(o => o.ToDictionary(kv => kv.Key, kv => (object?)kv.Value?.ToString())).ToList();
+            LogSys("EBS", "WMS_PULL", plant, true, $"{rows.Count} rows"); return (true, rows, "ok");
+        }
+        catch (Exception e) { LogSys("EBS", "WMS_PULL", plant, false, e.Message); return (false, null, e.Message); }
+    }
+
+    public string ModeName => Mode;
 }

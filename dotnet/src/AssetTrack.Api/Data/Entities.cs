@@ -610,3 +610,18 @@ public class BlanketOrder
     public bool Active { get; set; } = true;
     public string? Notes { get; set; }
 }
+
+public class WmsUpload
+{
+    public string BatchId { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string Source { get; set; } = "EXCEL";
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public int Rows { get; set; }
+    public int NewLpns { get; set; }
+    public int Updated { get; set; }
+    public int Missing { get; set; }
+    public int Protected { get; set; }
+    public string? UserId { get; set; }
+    public string? Summary { get; set; }
+}

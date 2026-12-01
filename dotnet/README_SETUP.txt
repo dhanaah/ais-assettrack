@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.18 (QA / PDI of FG part lists, EBS sub-inventory transfer with double confirmation, sales order)
+Version 2.0.0-alpha.19 (WMS stock upload / pull, blankets, sub-inventory rules, LPNs, reservations, missed scans, EBS retry job)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:

@@ -29,6 +29,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<SubInvRule> SubInvRules => Set<SubInvRule>();
     public DbSet<LpnTxn> LpnTxns => Set<LpnTxn>();
     public DbSet<BlanketOrder> BlanketOrders => Set<BlanketOrder>();
+    public DbSet<WmsUpload> WmsUploads => Set<WmsUpload>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -94,6 +95,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<LpnTxn>().ToTable("lpn_txns").HasKey(x => x.Id);
         b.Entity<LpnTxn>().HasIndex(x => x.PicklistNo); b.Entity<LpnTxn>().HasIndex(x => x.Status);
         b.Entity<BlanketOrder>().ToTable("blanket_orders").HasKey(x => x.Id);
+        b.Entity<WmsUpload>().ToTable("wms_uploads").HasKey(x => x.BatchId);
+        b.Entity<WmsUpload>().HasIndex(x => x.Ts);
         b.Entity<BlanketOrder>().HasIndex(x => new { x.PlantCode, x.CustomerCode, x.PartNo, x.PoNumber }).IsUnique().HasDatabaseName("uq_blanket");
         b.Entity<Lpn>().HasIndex(x => x.PalletNo); b.Entity<Lpn>().HasIndex(x => x.Status); b.Entity<Lpn>().HasIndex(x => x.PartNo);
         b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
