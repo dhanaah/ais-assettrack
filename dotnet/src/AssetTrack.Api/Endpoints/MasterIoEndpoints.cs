@@ -129,7 +129,7 @@ public static partial class MasterIoEndpoints
                 cw ??= lens.Select(l => (W - M(20)) * l / lens.Sum()).ToArray();
                 if (File.Exists(logo)) { using var img = XImage.FromFile(logo); var f = Math.Min(M(22) / img.PointWidth, M(15) / img.PointHeight); gr.DrawImage(img, M(10), M(4), img.PointWidth * f, img.PointHeight * f); }
                 Text(gr, body.title, M(36), M(11), 13, true, XColor.FromArgb(0x1E, 0x3A, 0x8A));
-                Text(gr, $"{body.subtitle}  ·  {body.rows.Count} rows  ·  downloaded {when} by {p.User.UserId}", M(36), M(16), 8, c: XColor.FromArgb(0x64, 0x74, 0x8B));
+                Text(gr, (string.IsNullOrEmpty(body.subtitle) ? "" : body.subtitle + "  ·  ") + $"{body.rows.Count} rows  ·  downloaded {when} by {p.User.UserId}", M(36), M(16), 8, c: XColor.FromArgb(0x64, 0x74, 0x8B));
                 y = M(23); Head();
             }
             NewPage();
