@@ -47,8 +47,8 @@ public class GatePassPdf(AppDb db, IWebHostEnvironment env)
         var now = DateTime.Now;
         var F = Math.Clamp(plant?.GcsFontPct ?? 88, 70, 110) / 100.0;
         double RH = M(5.0) * F, PRH = M(4.2) * F;
-        var logoPath = Path.Combine(env.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot"), "brand", "ais-logo.png");
-        byte[]? qr = qrText is null ? null : new PngByteQRCode(new QRCodeGenerator().CreateQrCode(qrText, QRCodeGenerator.ECCLevel.M)).GetGraphic(6);
+        var logoPath = Path.Combine(env.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot"), "brand", "ais-logo.jpg");   // JPG: PDFsharp core reads JPEG / BMP
+        byte[]? qr = qrText is null ? null : new BitmapByteQRCode(new QRCodeGenerator().CreateQrCode(qrText, QRCodeGenerator.ECCLevel.M)).GetGraphic(6);
 
         var doc = new PdfDocument(); doc.Info.Title = $"Gate pass {pk.GcsNo}"; doc.Info.Author = "AIS AssetTrack - Developed by RYZ Systems";
         PdfPage page = null!; XGraphics g = null!;
