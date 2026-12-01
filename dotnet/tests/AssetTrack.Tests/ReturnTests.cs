@@ -229,7 +229,7 @@ public class ReturnTests : IDisposable
                 Ev("d2", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L3" }),        // wrong part
                 Ev("d3", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L4" }),        // over the pick list balance
                 Ev("d4", "PALLET_UNSCAN_DOCK", new { picklist_no = "PL-1", scanned = "L2" }),
-                Ev("d5", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L4" }),        // balance freed; pallet in YARD -> missed move
+                Ev("d5", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L4" }),        // balance freed; pallet in YARD -> missed move to Packing (nearest dispatch zone)
             },
         }));
         var res = r.GetProperty("results").EnumerateArray().ToDictionary(x => x.GetProperty("event_id").GetString()!, x => (x.GetProperty("status").GetString(), x.GetProperty("result").GetString()));
@@ -237,7 +237,7 @@ public class ReturnTests : IDisposable
         Assert.Contains("is part FG.9", res["d2"].Item2);
         Assert.Contains("exceeds pick list balance", res["d3"].Item2);
         Assert.Equal(("APPLIED", "LPN L2 removed"), res["d4"]);
-        Assert.Equal("EXCEPTION", res["d5"].Item1); Assert.Contains("MOVE_YARD_PRODUCTION", res["d5"].Item2);
+        Assert.Equal("EXCEPTION", res["d5"].Item1); Assert.Contains("MISSED SCAN (MOVE_YARD_PACKING)", res["d5"].Item2);
         using var s2 = app.Services.CreateScope();
         var db2 = s2.ServiceProvider.GetRequiredService<AppDb>();
         Assert.Equal(("ALLOCATED", "PL-1", "LOADED"), (db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.Status, db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.PicklistNo, db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.LoadState));
