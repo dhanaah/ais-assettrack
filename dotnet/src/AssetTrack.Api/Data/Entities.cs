@@ -230,3 +230,84 @@ public class Sequence
     public string Key { get; set; } = "";
     public int Value { get; set; }
 }
+
+/// <summary>Loading record: a GCS (source GCS), a Bench trip or an app pick list.</summary>
+public class PickList
+{
+    public string PicklistNo { get; set; } = "";
+    public string? LinkedPicklist { get; set; }
+    public string? LinkMode { get; set; }
+    public string PlantCode { get; set; } = "";
+    public string CustomerCode { get; set; } = "";
+    public string? TransporterCode { get; set; }
+    public string? PalletType { get; set; }
+    public int Qty { get; set; }
+    public string Status { get; set; } = "OPEN";
+    public string? Source { get; set; }
+    public string? LoadPoint { get; set; }
+    public string? ExtRef { get; set; }
+    public string DispatchType { get; set; } = "CUSTOMER";
+    public string? ToPlant { get; set; }
+    public int? BlanketId { get; set; }
+    public string? PartNo { get; set; }
+    public int? PartQty { get; set; }
+    public string? PoNumber { get; set; }
+    public string? InvoiceNo { get; set; }
+    public DateTime? InvoiceDate { get; set; }
+    public string? EwaybillNo { get; set; }
+    public string? PdiBy { get; set; }
+    public DateTime? PdiAt { get; set; }
+    public string? PdiSign { get; set; }
+    public string? SupervisorSign { get; set; }
+    public string? SoNumber { get; set; }
+    public string? ChallanNo { get; set; }
+    public string? VehicleNo { get; set; }
+    public string? GcsNo { get; set; }
+    public string? CustomerLocation { get; set; }
+    public string? CustomerName { get; set; }
+    public string? DriverMobile { get; set; }
+    public string? TransportMode { get; set; }
+    public DateTime? GpDate { get; set; }
+    public string? TransporterName { get; set; }
+    public string? GcsRemarks { get; set; }
+    public string? GrLrNo { get; set; }
+    public string? VehicleType { get; set; }
+    public string? SalesType { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public string? Remarks { get; set; }
+}
+
+public class PickListItem
+{
+    public int Id { get; set; }
+    public string PicklistNo { get; set; } = "";
+    public int LineNo { get; set; }
+    public string? InvoiceNo { get; set; }
+    public DateTime? InvoiceDate { get; set; }
+    public string? SoNumber { get; set; }
+    public string? PartNo { get; set; }
+    public string? PartDesc { get; set; }
+    public string? CustPart { get; set; }
+    public int? Cases { get; set; }
+    public int? QtyPerCase { get; set; }
+    public int? Qty { get; set; }
+    public double? Amount { get; set; }
+    public string? PalletType { get; set; }
+    public int? Pallets { get; set; }
+}
+
+public class GcsLpn
+{
+    public int Id { get; set; }
+    public string PicklistNo { get; set; } = "";
+    public string LpnNo { get; set; } = "";
+    public string? LpnLabel { get; set; }
+    public string? PalletRef { get; set; }
+    public string? PalletNo { get; set; }
+    public string? InvoiceNo { get; set; }
+    public string? PartNo { get; set; }
+    public int? Qty { get; set; }
+    public string? Subinventory { get; set; }
+}

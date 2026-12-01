@@ -20,6 +20,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Pallet> Pallets => Set<Pallet>();
     public DbSet<PalletHistory> PalletHistory => Set<PalletHistory>();
     public DbSet<Sequence> Sequences => Set<Sequence>();
+    public DbSet<PickList> PickLists => Set<PickList>();
+    public DbSet<PickListItem> PickListItems => Set<PickListItem>();
+    public DbSet<GcsLpn> GcsLpns => Set<GcsLpn>();
 
     /// <summary>next_seq(): numbers are never given twice - UPDATE first takes the row lock (works on SQL Server 2008 R2 and SQLite).</summary>
     public async Task<int> NextSeq(string key)
@@ -59,6 +62,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<PalletHistory>().ToTable("pallet_history").HasKey(x => x.Id);
         b.Entity<PalletHistory>().HasIndex(x => x.PalletNo);
         b.Entity<Sequence>().ToTable("sequences").HasKey(x => x.Key);
+        b.Entity<PickList>().ToTable("picklists").HasKey(x => x.PicklistNo);
+        b.Entity<PickList>().HasIndex(x => new { x.PlantCode, x.GcsNo });
+        b.Entity<PickListItem>().ToTable("picklist_items").HasKey(x => x.Id);
+        b.Entity<PickListItem>().HasIndex(x => x.PicklistNo);
+        b.Entity<GcsLpn>().ToTable("gcs_lpns").HasKey(x => x.Id);
+        b.Entity<GcsLpn>().HasIndex(x => x.PicklistNo);
 
         foreach (var e in b.Model.GetEntityTypes())          // PascalCase property -> snake_case column (Python names)
             foreach (var p in e.GetProperties())
