@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.4 (Phase 1 masters + Phase 2 start: GCS file reading and upload) - TEST ONLY. The Python server stays live.
+Version 2.0.0-alpha.5 (Phase 1 masters + Phase 2: GCS file reading, upload, automatic FTP reading per plant) - TEST ONLY. The Python server stays live.
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
