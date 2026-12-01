@@ -1,0 +1,112 @@
+// Tables and columns are the SAME as the Python server (snake_case), so both servers can share one database
+// during the parallel run. Developed by RYZ Systems
+namespace AssetTrack.Api.Data;
+
+public class Plant
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string? Gstin { get; set; }
+    public string? Address { get; set; }
+    public bool? Active { get; set; }
+    public bool? FromBench { get; set; }
+    public int HoldingDaysDefault { get; set; } = 30;
+}
+
+public class Role
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Scope { get; set; } = "PLANT";            // PLANT | ALL
+    public List<RolePermission> Permissions { get; set; } = new();
+}
+
+public class RolePermission
+{
+    public string RoleCode { get; set; } = "";
+    public string Perm { get; set; } = "";
+}
+
+public class User
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public string FullName { get; set; } = "";
+    public string? PlantCode { get; set; }                  // null = all plants (central)
+    public string? CustomerCode { get; set; }
+    public string? ExtraPlants { get; set; }
+    public string PasswordHash { get; set; } = "";
+    public string? Email { get; set; }
+    public string? Mobile { get; set; }
+    public string? SupervisorPinHash { get; set; }
+    public bool SupervisorAllowed { get; set; }
+    public string? PermsOverride { get; set; }
+    public string? DeviceId { get; set; }
+    public bool Active { get; set; } = true;
+    public bool MustChangePw { get; set; } = true;
+    public int FailedLogins { get; set; }
+    public DateTime? LockedUntil { get; set; }
+    public DateTime? LastLogin { get; set; }
+    public string? Notes { get; set; }
+    public List<UserRole> Roles { get; set; } = new();
+    public IEnumerable<string> RoleCodes => Roles.Select(r => r.RoleCode);
+}
+
+public class UserRole
+{
+    public int UserPk { get; set; }
+    public string RoleCode { get; set; } = "";
+}
+
+public class Customer
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Ctype { get; set; }
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string? Gstin { get; set; }
+    public string PlantCode { get; set; } = "";
+    public string? BenchCode { get; set; }
+    public bool? FromBench { get; set; }
+    public bool Chargeable { get; set; } = true;
+    public string ReturnMode { get; set; } = "B";
+    public bool Active { get; set; } = true;
+    public string? Notes { get; set; }
+}
+
+public class Device
+{
+    public string DeviceId { get; set; } = "";
+    public string? PlantCode { get; set; }
+    public string? Model { get; set; }
+    public string? AppVersion { get; set; }
+    public DateTime? LastSeen { get; set; }
+    public string? LastUser { get; set; }
+    public int PendingReported { get; set; }
+    public bool Blocked { get; set; }
+}
+
+public class Setting
+{
+    public string Key { get; set; } = "";
+    public string? Value { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class AuditLog
+{
+    public int Id { get; set; }
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string? UserId { get; set; }
+    public string? PlantCode { get; set; }
+    public string Action { get; set; } = "";
+    public string? Entity { get; set; }
+    public string? EntityId { get; set; }
+    public string? OldValue { get; set; }
+    public string? NewValue { get; set; }
+    public string? Ip { get; set; }
+}

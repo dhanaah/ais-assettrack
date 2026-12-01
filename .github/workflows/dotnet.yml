@@ -1,0 +1,16 @@
+# AIS AssetTrack .NET 10 edition - build and test (Developed by RYZ Systems)
+name: dotnet
+on:
+  push:
+    paths: [ 'dotnet/**', '.github/workflows/dotnet.yml' ]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: dotnet } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build tests/AssetTrack.Tests -c Release
+      - run: dotnet test tests/AssetTrack.Tests -c Release --no-build --logger "console;verbosity=normal"
