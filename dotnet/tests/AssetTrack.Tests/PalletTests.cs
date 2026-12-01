@@ -110,6 +110,6 @@ public class PalletTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DISCONTINUED", supervisor_pin = "0000" })).StatusCode);
         var d = await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "DISCONTINUED", supervisor_pin = "4321" }));
         Assert.Equal("DISCONTINUED", d.GetProperty("status").GetString());
-        Assert.Contains("cannot go DISCONTINUED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "AVAILABLE" }, hht: true))).GetProperty("detail").GetString());
+        Assert.Contains("is DISCONTINUED", (await J(await Send(HttpMethod.Post, $"/api/v1/pallets/{pal}/status", new { status = "AVAILABLE" }, hht: true))).GetProperty("detail").GetString());
     }
 }
