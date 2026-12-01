@@ -532,3 +532,26 @@ public class Event
     public string Status { get; set; } = "APPLIED";
     public string? Result { get; set; }
 }
+
+/// <summary>FG LPN (part card) from WMS. Status owned by AssetTrack once picked: AVAILABLE RESERVED PICKED PDI_OK REJECTED DISPATCHED MISSING.</summary>
+public class Lpn
+{
+    public string LpnNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string PartNo { get; set; } = "";
+    public string? PartDesc { get; set; }
+    public int Qty { get; set; }
+    public string? Subinventory { get; set; }
+    public string? Locator { get; set; }
+    public string? PalletNo { get; set; }
+    public string Status { get; set; } = "AVAILABLE";
+    public string? ReservedFor { get; set; }
+    public DateTime? ReservedAt { get; set; }
+    public string? PicklistNo { get; set; }
+    public string? TxnState { get; set; }
+    public string? WmsBatch { get; set; }
+    public DateTime? WmsSeenAt { get; set; }
+    public bool WmsMissing { get; set; }
+    public string? WmsSubinv { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}

@@ -14,9 +14,9 @@ public record PushIn(List<EventIn> events);
 /// <summary>HHT event push (idempotent by event_id), same rules as sync.py. On .NET so far: PALLET_SCAN_YARD (pallet yard receiving
 /// against a return slip / other-plant challan / no document), DAMAGE_MARK, TAG_REPLACE_REQ, HEARTBEAT. One bad event never
 /// breaks the batch: it is REJECTED and the rest go on. Developed by RYZ Systems</summary>
-public class EventSync(AppDb db, Loading loading)
+public class EventSync(AppDb db, Loading loading, Zones zones)
 {
-    static readonly string[] Later = ["PALLET_SCAN_DOCK", "PALLET_UNSCAN_DOCK", "PALLET_MOVE", "PLANT_RECEIPT", "PDI_MARK"];
+    static readonly string[] Later = ["PALLET_SCAN_DOCK", "PALLET_UNSCAN_DOCK", "PDI_MARK"];
     const int RetentionDays = 90;
 
     public async Task<object> Push(PushIn body, Principal p, HttpContext ctx)
@@ -111,6 +111,44 @@ public class EventSync(AppDb db, Loading loading)
                 PalletRules.Move(db, pal, "DAMAGED", "DAMAGE_MARK", p.User.UserId, e.device_id, e.event_id, plant, remarks: S(pl, "remarks"));
                 return ("APPLIED", pal.PalletNo);
             }
+            case "PALLET_MOVE":
+            {
+                var to = (S(pl, "to_zone") ?? "").ToUpperInvariant(); var ld = (S(pl, "load") ?? "").ToUpperInvariant();
+                var sc = S(pl, "scanned") ?? throw new ApiError(400, "Missing field 'scanned'");
+                var empty = ld.Length > 0 ? ld == "EMPTY" : to is "PRODUCTION" or "YARD";
+                p.RequireAny("INTERNAL_MOVE", to == "PACKING" && empty ? "YARD_TO_PACKING" : to == "PRODUCTION" && !empty ? "MOVE_FG_TO_PRODUCTION" : "MOVE_TO_" + to);
+                var card = await zones.Card(sc);
+                if (B(pl, "strict"))                       // HHT 2.20+: Yard routes = pallet QR, FGWH / Packing routes = pallet card
+                {
+                    if (empty && card != null) throw new ApiError(400, "Empty pallet move: scan the pallet QR, not the pallet card");
+                    if (!empty && card is null)
+                        throw new ApiError(400, await zones.IsPalletQr(sc) ? "Loaded pallet move: scan the pallet card (not the pallet QR)" : $"Pallet card {(sc.Length > 40 ? sc[..40] : sc)} not known - upload the WMS stock");
+                }
+                var pal = await loading.Resolve(sc) ?? (card?.PalletNo is { } cp ? await db.Pallets.FindAsync(cp) : null) ?? throw new ApiError(400, $"Unknown pallet / LPN {sc}");
+                if ((pal.Zone ?? "") == "FGWH" && to == "PRODUCTION") p.RequireAny("INTERNAL_MOVE", "MOVE_FG_TO_PRODUCTION");   // the real route decides
+                var (msg, alerts) = await zones.Move(pal, to, plant, S(pl, "load"), p.User.UserId, e.device_id, e.event_id, S(pl, "remarks"));
+                return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg + (alerts.Count > 0 ? " | ⚠ " + string.Join(" | ", alerts) : ""));
+            }
+            case "PLANT_RECEIPT":
+            {
+                var zone = (S(pl, "zone") ?? "FGWH").ToUpperInvariant();
+                p.Require(zone == "PACKING" ? "PACK_RECEIPT" : "PLANT_RECEIPT");
+                var sc = S(pl, "scanned") ?? throw new ApiError(400, "Missing field 'scanned'");
+                Pallet? pal;
+                if (B(pl, "strict"))                       // HHT 2.20+: scan the pallet card; the pallet is found from it
+                {
+                    var card = await zones.Card(sc) ?? throw new ApiError(400, await zones.IsPalletQr(sc)
+                        ? "Other-plant material: scan the pallet card (not the pallet QR)" : $"Pallet card {(sc.Length > 40 ? sc[..40] : sc)} not known - not on a loading of the sending plant");
+                    pal = (card.PalletNo is { } cp ? await db.Pallets.FindAsync(cp) : null) ?? throw new ApiError(400, $"Pallet card {(sc.Length > 40 ? sc[..40] : sc)} is not linked to a pallet");
+                    var cref = pal.ChallanRef;
+                    if (cref is null || !await db.GateEntries.AnyAsync(x => x.PlantCode == plant && x.Kind == "CHALLAN" && x.RefNo == cref))
+                        throw new ApiError(400, $"Challan {cref ?? "-"} of {pal.PalletNo} is not endorsed at the IN gate - HOLD, send the vehicle to the IN gate");
+                    if (S(pl, "ref") is { } want && want != cref) throw new ApiError(400, $"{pal.PalletNo} is on challan {cref}, not {want}");
+                }
+                else pal = await loading.Resolve(sc) ?? throw new ApiError(400, $"Unknown pallet {sc}");
+                var (msg, alerts) = await zones.ReceiveFromPlant(pal, zone, plant, p.User.UserId, e.device_id, e.event_id, S(pl, "ref"));
+                return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg + (alerts.Count > 0 ? " | ⚠ " + string.Join(" | ", alerts) : ""));
+            }
             case "TAG_REPLACE_REQ":
             {
                 p.Require("TAG_REPLACE_REQUEST");
@@ -142,7 +180,7 @@ public class EventSync(AppDb db, Loading loading)
         if (slip != null && slip.PlantCode != plant) throw new ApiError(400, "Slip belongs to another plant");
         if (slip is { Status: "CLOSED" or "CLOSING" or "CANCELLED" }) throw new ApiError(400, $"Slip {slip.SlipNo} is {slip.Status} - scan the pallet without a slip");
         if (slip is { Mode: "A", Status: "OPEN" }) throw new ApiError(400, $"Slip {slip.SlipNo} is not endorsed at the IN gate - send the vehicle to the IN gate first");
-        if (await db.PickListLpns.AnyAsync(x => x.LpnNo == scanned) || await db.BenchTripCards.AnyAsync(x => x.LpnNo == scanned))
+        if (await zones.Card(scanned) != null || await db.PickListLpns.AnyAsync(x => x.LpnNo == scanned) || await db.BenchTripCards.AnyAsync(x => x.LpnNo == scanned))
             throw new ApiError(400, "Pallet Yard: scan the pallet QR, not the pallet card");
 
         var pal = await loading.Resolve(scanned); var registered = false;
@@ -239,6 +277,8 @@ public class EventSync(AppDb db, Loading loading)
         PalletRules.Move(db, pal, to, "YARD_SCAN", p.User.UserId, e.device_id, e.event_id, plant, reference: slip?.SlipNo, remarks: S(pl, "remarks"),
             force: pal.Status is "AVAILABLE" or "ALLOCATED" || to == pal.Status);
         Zone(pal, "YARD"); Load(pal, "EMPTY");
+        foreach (var l in await db.Lpns.Where(x => x.PalletNo == pal.PalletNo && (x.Status == "AVAILABLE" || x.Status == "RESERVED" || x.Status == "REJECTED")).ToListAsync())
+            l.PalletNo = null;                    // empty at the Yard: stale part-card links (incl. PDI-rejected glass taken off) dropped
         return (exc != null || alert != null || dmg ? "EXCEPTION" : "APPLIED", $"{pal.PalletNo} {to}" + (exc != null ? $" ({exc})" : "") + (alert != null ? $" | ⚠ {alert}" : ""));
     }
 }

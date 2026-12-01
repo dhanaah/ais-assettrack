@@ -156,4 +156,53 @@ public class ReturnTests : IDisposable
         var cl = await J(await Send(HttpMethod.Post, $"/api/v1/slips/{no}/close", new { }));
         Assert.Equal("CLOSED", cl.GetProperty("status").GetString());
     }
+    [Fact]
+    public async Task In_plant_moves_and_other_plant_receipt()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.Plants.Add(new Plant { Code = "ASP", Name = "Pune" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00010-0000010", HomePlant = "AAC", PalletType = "RW", Status = "AVAILABLE", LocationPlant = "AAC", Zone = "YARD" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-ASP-RW-00020-0000020", HomePlant = "ASP", PalletType = "RW", Status = "AT_CUSTOMER", CustomerCode = "AAC", ChallanRef = "ASP/00020" });
+            db.Lpns.Add(new Lpn { LpnNo = "P555", PlantCode = "ASP", PartNo = "FG.1", Qty = 10, PalletNo = "AIS-ASP-RW-00020-0000020", Status = "DISPATCHED" });
+            db.SaveChanges();
+        }
+        const string own = "AIS-AAC-RW-00010-0000010";
+        var r = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new
+        {
+            events = new[]
+            {
+                Ev("m1", "PALLET_MOVE", new { scanned = own, to_zone = "PRODUCTION" }),
+                Ev("m2", "PALLET_MOVE", new { scanned = own, to_zone = "DISPATCH" }),                  // Production -> Dispatch not allowed
+                Ev("m3", "PALLET_MOVE", new { scanned = own, to_zone = "FGWH" }),
+                Ev("m4", "PALLET_MOVE", new { scanned = own, to_zone = "PRODUCTION" }),                // no reason
+                Ev("m5", "PALLET_MOVE", new { scanned = own, to_zone = "PRODUCTION", remarks = "lot out" }),
+                Ev("m6", "PALLET_MOVE", new { scanned = own, to_zone = "PACKING" }),                   // skipped FGWH -> recorded
+                Ev("r1", "PLANT_RECEIPT", new { scanned = "P555", zone = "FGWH", strict = true }),       // challan not at the IN gate
+            },
+        }));
+        var res = r.GetProperty("results").EnumerateArray().ToDictionary(x => x.GetProperty("event_id").GetString()!, x => (x.GetProperty("status").GetString(), x.GetProperty("result").GetString()));
+        Assert.Equal(("APPLIED", $"{own}: YARD -> PRODUCTION (EMPTY)"), res["m1"]);
+        Assert.Contains("FGWH first", res["m2"].Item2);
+        Assert.Equal("APPLIED", res["m3"].Item1);
+        Assert.Contains("give the reason", res["m4"].Item2);
+        Assert.Contains("FGWH -> PRODUCTION (LOADED)", res["m5"].Item2);
+        Assert.Contains("FGWH first", res["m6"].Item2);
+        Assert.Contains("not endorsed at the IN gate", res["r1"].Item2);
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.GateEntries.Add(new GateEntry { EntryNo = "AAC-GE-9", PlantCode = "AAC", Kind = "CHALLAN", RefNo = "ASP/00020", FromParty = "ASP" });
+            db.SaveChanges();
+        }
+        var r2 = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new { events = new[] { Ev("r2", "PLANT_RECEIPT", new { scanned = "P555", zone = "FGWH", strict = true }) } }));
+        Assert.Contains("received at FGWH from ASP", r2.GetProperty("results")[0].GetProperty("result").GetString());
+        using (var s = app.Services.CreateScope())
+        {
+            var pal = s.ServiceProvider.GetRequiredService<AppDb>().Pallets.Find("AIS-ASP-RW-00020-0000020")!;
+            Assert.Equal(("IN_WIP", "FGWH", "AAC", (string?)null), (pal.Status, pal.Zone, pal.LocationPlant, pal.CustomerCode));
+        }
+    }
 }
