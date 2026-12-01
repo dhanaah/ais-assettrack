@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.19 (WMS stock upload / pull, blankets, sub-inventory rules, LPNs, reservations, missed scans, EBS retry job)
+Version 2.0.0-alpha.20 (pick list release with FIFO LPN reservation, cancel, qty cut, empty return at the Yard, Pick List Control)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:

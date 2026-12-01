@@ -210,4 +210,28 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
     }
 
     public string ModeName => Mode;
+    /// <summary>Empty pallets back to the origin plant: EBS makes the delivery challan AND the e-way bill.</summary>
+    public async Task<(bool Ok, string? Challan, string? Ewb, string Msg)> CreateReturnChallan(PickList k, List<string> pallets)
+    {
+        var fp = await db.Plants.FindAsync(k.PlantCode); var tp = k.ToPlant is null ? null : await db.Plants.FindAsync(k.ToPlant);
+        var payload = new { from_org = fp?.EbsOrgId ?? k.PlantCode, to_org = tp?.EbsOrgId ?? k.ToPlant, from_gstin = fp?.Gstin, to_gstin = tp?.Gstin, picklist_no = k.PicklistNo,
+            vehicle = k.VehicleNo, transporter = k.TransporterCode, qty = pallets.Count, pallets, purpose = "RETURN OF EMPTY RETURNABLE PALLETS", ewaybill = true };
+        switch (Mode)
+        {
+            case "OFF": LogSys("EBS", "RETURN_CHALLAN", k.PicklistNo, false, "OFF", payload); return (false, null, null, "EBS unavailable");
+            case "STUB":
+                var n = DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 100000;
+                var c = $"ORC-RT-{k.PlantCode}-{n:D5}"; var ewb = n.ToString("D12");
+                LogSys("EBS", "RETURN_CHALLAN", k.PicklistNo, true, "stub", payload, new { challan_no = c, ewaybill_no = ewb }); return (true, c, ewb, "stub");
+        }
+        try
+        {
+            var url = Cfg("EbsReturnChallanUrl", "PALLET_EBS_RETURN_CHALLAN_URL") ?? throw new InvalidOperationException("Integration:EbsReturnChallanUrl not set");
+            var resp = await Post(url, payload);
+            var c = resp["challan_no"]?.ToString(); var ewb = (resp["ewaybill_no"] ?? resp["EWB_NO"])?.ToString();
+            if (string.IsNullOrEmpty(c) || string.IsNullOrEmpty(ewb)) throw new InvalidOperationException(resp["message"]?.ToString() ?? "EBS did not return challan / e-way bill number");
+            LogSys("EBS", "RETURN_CHALLAN", k.PicklistNo, true, "ok", payload, resp); return (true, c, ewb, "ok");
+        }
+        catch (Exception e) { LogSys("EBS", "RETURN_CHALLAN", k.PicklistNo, false, e.Message, payload); return (false, null, null, e.Message); }
+    }
 }

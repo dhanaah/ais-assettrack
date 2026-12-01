@@ -26,7 +26,7 @@ public class ReturnTests : IDisposable
             b.UseSetting("ConnectionStrings:AssetTrack", $"Data Source={dbFile}");
             b.UseSetting("Database:Provider", "Sqlite");
             b.UseSetting("AssetTrack:JwtSecret", Secret);
-            b.UseSetting("AssetTrack:GcsScheduler", "0"); b.UseSetting("AssetTrack:BenchScheduler", "0"); b.UseSetting("AssetTrack:RetryJob", "0");
+            b.UseSetting("AssetTrack:GcsScheduler", "0"); b.UseSetting("AssetTrack:BenchScheduler", "0"); b.UseSetting("AssetTrack:RetryJob", "0"); b.UseSetting("AssetTrack:PicklistSource", "APP");
         });
         c = app.CreateClient();
         using var s = app.Services.CreateScope();
@@ -314,5 +314,46 @@ public class ReturnTests : IDisposable
         Assert.Equal(("PL-9", 1, 1), (rs[0].GetProperty("picklist_no").GetString(), rs[0].GetProperty("reserved_lpn").GetInt32(), rs[0].GetProperty("picked_lpn").GetInt32()));
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/api/v1/lpns/R1/release", new { supervisor_pin = "0000", reason = "x" }, hht: false)).StatusCode);
         Assert.Equal("AVAILABLE", (await J(await Send(HttpMethod.Post, "/api/v1/lpns/R1/release", new { supervisor_pin = "2468", reason = "list cancelled" }, hht: false))).GetProperty("status").GetString());
+    }
+    [Fact]
+    public async Task Pick_list_release_reserve_cancel_and_yard_return()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.Plants.Add(new Plant { Code = "ASP", Name = "Pune" });
+            db.WmsUploads.Add(new WmsUpload { BatchId = "W1", PlantCode = "AAC" });
+            db.BlanketOrders.Add(new BlanketOrder { Id = 11, PlantCode = "AAC", CustomerCode = "5501", PartNo = "FG.5", BlanketNo = "BO-5", PoNumber = "PO-5", ScheduleQty = 50 });
+            for (var i = 1; i <= 3; i++)
+            {
+                db.Lpns.Add(new Lpn { LpnNo = $"F{i}", PlantCode = "AAC", PartNo = "FG.5", Qty = 10, WmsSeenAt = DateTime.UtcNow.AddHours(-i) });   // F3 oldest
+                db.Pallets.Add(new Pallet { PalletNo = $"AIS-AAC-RW-0005{i}-000005{i}", HomePlant = "AAC", Status = "AVAILABLE", LocationPlant = "AAC" });
+            }
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-ASP-RW-00061-0000061", HomePlant = "ASP", Status = "HELD", LocationPlant = "AAC", Zone = "YARD" });
+            db.SaveChanges();
+        }
+        Assert.Contains("only 50 open", (await J(await Send(HttpMethod.Post, "/api/v1/picklists", new { qty = 1, blanket_id = 11, part_qty = 60 }, hht: false))).GetProperty("detail").GetString());
+        Assert.Contains("Only 30 of part FG.5 free", (await J(await Send(HttpMethod.Post, "/api/v1/picklists", new { qty = 1, blanket_id = 11, part_qty = 40 }, hht: false))).GetProperty("detail").GetString());
+        var k = await J(await Send(HttpMethod.Post, "/api/v1/picklists", new { qty = 2, blanket_id = 11, part_qty = 15 }, hht: false));
+        var no = k.GetProperty("picklist_no").GetString()!;
+        Assert.Equal(new[] { "F3", "F2" }, k.GetProperty("reserved_lpns").EnumerateArray().Select(x => x.GetString()).ToArray());    // first in, first out
+        Assert.Equal(35, (await J(await Send(HttpMethod.Get, "/api/v1/blankets", hht: false)))[0].GetProperty("open_qty").GetInt32());
+        Assert.Contains("below scanned", (await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{no}/reduce-qty", new { qty = 0, reason = "x", supervisor_pin = "2468" }, hht: false))).GetProperty("detail").GetString());
+        Assert.Equal(1, (await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{no}/reduce-qty", new { qty = 1, reason = "truck small", supervisor_pin = "2468" }, hht: false))).GetProperty("qty").GetInt32());
+        Assert.Equal("CANCELLED", (await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{no}/cancel", hht: false))).GetProperty("status").GetString());
+        using (var s = app.Services.CreateScope())
+            Assert.Equal(3, s.ServiceProvider.GetRequiredService<AppDb>().Lpns.Count(l => l.PartNo == "FG.5" && l.Status == "AVAILABLE" && l.ReservedFor == null));
+        // empty pallets back to their owner plant, loaded at the Pallet Yard
+        var opts = await J(await Send(HttpMethod.Get, "/api/v1/picklists/yard-return/options"));
+        Assert.Equal(("ASP", 1), (opts[0].GetProperty("plant").GetString(), opts[0].GetProperty("pallets").GetInt32()));
+        var rt = (await J(await Send(HttpMethod.Post, "/api/v1/picklists/yard-return", new { to_plant = "ASP", vehicle_no = "tn 05 x 1" }))).GetProperty("picklist_no").GetString()!;
+        Assert.Contains("at least one", (await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{rt}/confirm"))).GetProperty("detail").GetString());
+        var ev = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new { events = new[] { Ev("y1", "PALLET_SCAN_DOCK", new { picklist_no = rt, scanned = "AIS-ASP-RW-00061-0000061" }) } }));
+        Assert.Equal($"AIS-ASP-RW-00061-0000061 EMPTY -> ASP", ev.GetProperty("results")[0].GetProperty("result").GetString());
+        var cf = await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{rt}/confirm"));
+        Assert.Equal(("CHALLANED", 1), (cf.GetProperty("status").GetString(), cf.GetProperty("qty").GetInt32()));
+        Assert.StartsWith("ORC-RT-AAC-", cf.GetProperty("challan_no").GetString());
+        Assert.Equal(2, (await J(await Send(HttpMethod.Get, "/api/v1/picklists", hht: false))).GetArrayLength());
     }
 }

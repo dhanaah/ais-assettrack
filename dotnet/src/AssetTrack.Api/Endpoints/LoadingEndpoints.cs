@@ -109,13 +109,53 @@ public static class LoadingEndpoints
             return Results.Ok(res);
         });
 
-        g.MapPost("/picklists/{no}/confirm", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld) =>
+        g.MapPost("/picklists/{no}/confirm", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld, AssetTrack.Api.Parts.PickLists pls) =>
         {
             var p = await auth.Current(ctx); p.RequireHht();
             var k = await db.PickLists.FindAsync(no) ?? throw new ApiError(404, "Not found");
             p.RequirePlant(k.PlantCode);
+            if ((k.Remarks ?? "").StartsWith("GCS CANCELLED in ERP"))
+                throw new ApiError(400, $"GCS {k.GcsNo ?? no} was CANCELLED in the ERP - HOLD VEHICLE; admin: Remove it on the GCS inbox page");
+            if (k.Source != "GCS" || k.LoadPoint == "YARD") return Results.Ok(await pls.Confirm(k, p, ctx));
             p.RequireAny("DOCK_SCAN", "VEHICLE_LOAD");
             return Results.Ok(await ld.Finish(k, p, ctx, auth));
         });
+
+        g.MapGet("/picklists", async (string? status, string? plant, HttpContext ctx, AppDb db, AuthService auth) =>
+        {
+            var p = await auth.Current(ctx); var pl = p.ScopePlant(plant);
+            var q = db.PickLists.AsQueryable();
+            if (pl != null) q = q.Where(x => x.PlantCode == pl);
+            if (status != null) q = q.Where(x => x.Status == status);
+            var ks = await q.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
+            var nos = ks.Select(x => x.PicklistNo).ToList();
+            var cnt = await db.PickListLines.Where(x => nos.Contains(x.PicklistNo)).GroupBy(x => x.PicklistNo).Select(x => new { x.Key, N = x.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+            return Results.Ok(ks.Select(k => { var d = Row.Of(k); d["scanned"] = cnt.GetValueOrDefault(k.PicklistNo); return d; }));
+        });
+
+        g.MapPost("/picklists", async (AssetTrack.Api.Parts.PickListIn body, HttpContext ctx, AuthService auth, AssetTrack.Api.Parts.PickLists pls) =>
+            Results.Ok(await pls.Create(body, await auth.Current(ctx), ctx)));
+
+        g.MapPost("/picklists/{no}/cancel", async (string no, HttpContext ctx, AppDb db, AuthService auth, AssetTrack.Api.Parts.PickLists pls) =>
+        {
+            var p = await auth.Current(ctx);
+            var k = await db.PickLists.FindAsync(no) ?? throw new ApiError(404, "Not found");
+            p.RequirePlant(k.PlantCode);
+            return Results.Ok(await pls.Cancel(k, p, ctx));
+        });
+
+        g.MapPost("/picklists/{no}/reduce-qty", async (string no, AssetTrack.Api.Parts.QtyIn body, HttpContext ctx, AppDb db, AuthService auth, AssetTrack.Api.Parts.PickLists pls) =>
+        {
+            var p = await auth.Current(ctx);
+            var k = await db.PickLists.FindAsync(no) ?? throw new ApiError(404, "Not found");
+            p.RequirePlant(k.PlantCode);
+            return Results.Ok(await pls.ReduceQty(k, body, p, ctx));
+        });
+
+        g.MapGet("/picklists/yard-return/options", async (HttpContext ctx, AuthService auth, AssetTrack.Api.Parts.PickLists pls) =>
+            Results.Ok(await pls.YardReturnOptions(await auth.Current(ctx))));
+
+        g.MapPost("/picklists/yard-return", async (AssetTrack.Api.Parts.YardReturnIn body, HttpContext ctx, AuthService auth, AssetTrack.Api.Parts.PickLists pls) =>
+            Results.Ok(await pls.YardReturnCreate(body, await auth.Current(ctx), ctx)));
     }
 }
