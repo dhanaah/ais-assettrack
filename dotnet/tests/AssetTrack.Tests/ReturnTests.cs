@@ -391,4 +391,29 @@ public class ReturnTests : IDisposable
         var page = await (await Send(HttpMethod.Get, "/api/v1/reports/daily-exceptions", hht: false)).Content.ReadAsStringAsync();
         Assert.Contains("Daily Exception Report", page); Assert.Contains("AIS-AAC-RW-00071-0000071", page);
     }
+    [Fact]
+    public async Task Reminder_mails_dry_run()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var c = db.Customers.Single(x => x.Code == "5501"); (c.HoldingLimitDays, c.EmailTo, c.EscalationDays) = (20, "stores@kia.example; bad-address", 10);
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00081-0000081", HomePlant = "AAC", Status = "AT_CUSTOMER", CustomerCode = "5501", DispatchDate = DateTime.UtcNow.AddDays(-40) });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00082-0000082", HomePlant = "AAC", Status = "AT_CUSTOMER", CustomerCode = "5501", DispatchDate = DateTime.UtcNow.AddDays(-2) });
+            db.SaveChanges();
+        }
+        var pv = await J(await Send(HttpMethod.Get, "/api/v1/reminders", hht: false));
+        Assert.False(pv.GetProperty("smtp").GetProperty("configured").GetBoolean());
+        var it = pv.GetProperty("items")[0];
+        Assert.Equal(("ESCALATION", 1, 2, 1), (it.GetProperty("kind").GetString(), it.GetProperty("overdue").GetInt32(), it.GetProperty("total").GetInt32(), it.GetProperty("to").GetArrayLength()));
+        var html = await (await Send(HttpMethod.Get, "/api/v1/reminders/preview/AAC/5501", hht: false)).Content.ReadAsStringAsync();
+        Assert.Contains("AIS-AAC-RW-00081-0000081", html); Assert.Contains("escalation", html);
+        var run = await J(await Send(HttpMethod.Post, "/api/v1/reminders/run", hht: false));
+        Assert.Equal((1, true), (run.GetProperty("dry").GetInt32(), run.GetProperty("dry_run").GetBoolean()));
+        var lg = await J(await Send(HttpMethod.Get, "/api/v1/reminders/log", hht: false));
+        Assert.Equal("DRY", lg[0].GetProperty("status").GetString());
+        var body = await (await Send(HttpMethod.Get, $"/api/v1/reminders/log/{lg[0].GetProperty("id").GetInt32()}", hht: false)).Content.ReadAsStringAsync();
+        Assert.Contains("Dear Kia", body);
+    }
 }

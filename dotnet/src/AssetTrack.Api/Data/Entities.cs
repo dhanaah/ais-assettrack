@@ -625,3 +625,20 @@ public class WmsUpload
     public string? UserId { get; set; }
     public string? Summary { get; set; }
 }
+
+public class EmailLog
+{
+    public int Id { get; set; }
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string? PlantCode { get; set; }
+    public string? CustomerCode { get; set; }
+    public string Kind { get; set; } = "REMINDER";
+    public string? To { get; set; }
+    public string? Cc { get; set; }
+    public string? Subject { get; set; }
+    public int Pallets { get; set; }
+    public int Overdue { get; set; }
+    public string Status { get; set; } = "DRY";
+    public string? Error { get; set; }
+    [Secret] public string? Body { get; set; }
+}

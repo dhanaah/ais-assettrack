@@ -59,6 +59,12 @@ public class RetryJob(IServiceScopeFactory scopes, ILogger<RetryJob> log, IConfi
         {
             try { using var s = scopes.CreateScope(); await RunOnce(s.ServiceProvider); }
             catch (Exception e) { log.LogWarning("retry job: {E}", e.Message); }
+            try                                  // customer reminder mails: once a day after the run hour
+            {
+                using var s = scopes.CreateScope();
+                if (await s.ServiceProvider.GetRequiredService<AssetTrack.Api.Reports.Reminders>().DailyTick() is { } res) log.LogInformation("daily reminders: {R}", res);
+            }
+            catch (Exception e) { log.LogWarning("reminders: {E}", e.Message); }
             await Task.Delay(TimeSpan.FromMinutes(5), stop);
         }
     }
