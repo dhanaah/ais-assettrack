@@ -9,6 +9,8 @@
     <Product>AIS AssetTrack</Product>
     <Copyright>AIS Glass - internal use. Developed by RYZ Systems</Copyright>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- no EXE in the package: IIS runs the app inside its own signed w3wp.exe (antivirus-friendly) -->
+    <UseAppHost>false</UseAppHost>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
