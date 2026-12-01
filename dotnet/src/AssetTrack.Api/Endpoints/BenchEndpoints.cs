@@ -24,6 +24,7 @@ public static class BenchEndpoints
                 foreach (var k in BenchCfg.Secret) s[k] = c[k] != null ? "••••••" : "";
                 var st = JsonSerializer.SerializeToNode(BenchPull.State)!.AsObject();
                 st["way"] = c.Way(pull.AppSqlConn != null);
+                st["masters"] = JsonSerializer.SerializeToNode(BenchMasters.LastResult);
                 return Results.Ok(new { settings = s, status = st });
             });
 

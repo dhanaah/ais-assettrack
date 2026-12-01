@@ -161,10 +161,46 @@ public class BenchSql(BenchCfg cfg, string? appConn) : IBenchSource
         return new JsonObject { ["inspector"] = string.IsNullOrWhiteSpace(insp) ? S(d.GetValueOrDefault("inspector_name")) : insp.Trim(), ["checks"] = checks.Length > 0 ? checks : null };
     }
 
+    /// <summary>Bench shared masters: ais_plants / ais_customers in the master database, and which plants serve each customer
+    /// (customer_master of every plant database). complete = false when a plant database could not be read.</summary>
+    async Task<JsonObject> Shared(SqlConnection c)
+    {
+        var dbs = await Databases(c);
+        var mdb = dbs.FirstOrDefault(d => DbPlant(d) is null) ?? dbs.FirstOrDefault() ?? throw new InvalidOperationException("no Bench database found");
+        var dflt = await DefaultPlant(c, mdb);
+        static int Act(object? v) => v is null ? 1 : Convert.ToInt32(v);
+        var plants = new JsonArray();
+        foreach (var r in await Rows(c, $"SELECT * FROM {T(mdb, "ais_plants")}"))
+            plants.Add(new JsonObject { ["code"] = S(r.GetValueOrDefault("code"))?.ToUpperInvariant() ?? "", ["name"] = S(r.GetValueOrDefault("name")) ?? "",
+                ["org_code"] = S(r.GetValueOrDefault("org_code")) ?? "", ["active"] = Act(r.GetValueOrDefault("active")) });
+        var custs = new Dictionary<string, JsonObject>();
+        foreach (var r in await Rows(c, $"SELECT * FROM {T(mdb, "ais_customers")}"))
+        {
+            var o = new JsonObject { ["active"] = Act(r.GetValueOrDefault("active")) };
+            foreach (var k in new[] { "code", "name", "oracle_cust_no", "ctype", "gstin", "address", "city", "state" }) o[k] = S(r.GetValueOrDefault(k)) ?? "";
+            custs[(S(r.GetValueOrDefault("code")) ?? "").ToUpperInvariant()] = o;
+        }
+        var serve = new Dictionary<string, SortedSet<string>>(); var complete = true;
+        foreach (var dbn in dbs)
+        {
+            var pl = DbPlant(dbn) ?? dflt;
+            try
+            {
+                foreach (var r in await Rows(c, $"SELECT code FROM {T(dbn, "customer_master")}"))
+                    if (pl != null) { var k = (S(r["code"]) ?? "").ToUpperInvariant(); if (!serve.TryGetValue(k, out var set)) serve[k] = set = []; set.Add(pl); }
+            }
+            catch { complete = false; }
+        }
+        var arr = new JsonArray();
+        foreach (var (k, v) in custs) { v["code"] = k; v["plants"] = new JsonArray(serve.GetValueOrDefault(k, []).Select(x => (JsonNode?)x).ToArray()); arr.Add(v); }
+        return new JsonObject { ["plants"] = plants, ["customers"] = arr, ["complete"] = complete };
+    }
+
     public async Task<JsonObject> Fetch(string path)
     {
         await using var c = new SqlConnection(ConnString());
         await c.OpenAsync();
+        if (path.StartsWith("/api/masters/shared")) return await Shared(c);
         if (path.StartsWith("/api/dispatches/recent")) return new JsonObject { ["dispatches"] = await Trips(c) };
         if (path.StartsWith("/api/picks"))
         {

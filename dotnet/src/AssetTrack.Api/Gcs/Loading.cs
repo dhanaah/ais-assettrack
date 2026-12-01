@@ -11,7 +11,7 @@ namespace AssetTrack.Api.Gcs;
 
 /// <summary>Security loads the vehicle pallet by pallet against the GCS; when every pallet the GCS names is on, loading finishes by
 /// itself: challan number, status APPROVED, signed gate QR. Same rules as documents.py load_pallet / confirm. Developed by RYZ Systems</summary>
-public class Loading(AppDb db, PdiMatch match, ServerOptions opt, AssetTrack.Api.Documents.PlantPrinter printer)
+public class Loading(AppDb db, PdiMatch match, ServerOptions opt, AssetTrack.Api.Documents.PlantPrinter printer, AssetTrack.Api.Integration.Ebs ebs)
 {
     static string? Cut(string? v, int n) => string.IsNullOrEmpty(v) ? null : v.Length > n ? v[..n] : v;
     static readonly Regex CardRe = new(@"^P\d{8,}$");
@@ -210,8 +210,13 @@ public class Loading(AppDb db, PdiMatch match, ServerOptions opt, AssetTrack.Api
         var source = (cust?.ChallanSourceOverride ?? plant.ChallanSource ?? "APP").ToUpperInvariant();
         if (k.ChallanNo is null)
         {
-            if (source == "ORACLE") throw new ApiError(502, "Oracle challan from the .NET server comes in a later step - set the plant's challan source to APP for testing");
-            k.ChallanNo = $"{plant.AppChallanSeries ?? plant.Code + "/"}{await db.NextSeq(plant.Code + ":CH"):D5}";
+            if (source == "ORACLE")
+            {
+                var (ok, cno, msg) = await ebs.CreateChallan(k);
+                if (!ok) { await db.SaveChangesAsync(); throw new ApiError(502, $"Oracle challan failed: {msg}"); }   // keep the log line
+                k.ChallanNo = cno;
+            }
+            else k.ChallanNo = $"{plant.AppChallanSeries ?? plant.Code + "/"}{await db.NextSeq(plant.Code + ":CH"):D5}";
             foreach (var pn in await db.PickListLines.Where(x => x.PicklistNo == no).Select(x => x.PalletNo).ToListAsync())
                 if (await db.Pallets.FindAsync(pn) is { } pal) pal.ChallanRef = k.ChallanNo;
         }

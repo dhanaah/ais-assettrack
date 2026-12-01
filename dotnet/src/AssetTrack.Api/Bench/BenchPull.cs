@@ -127,6 +127,13 @@ public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, I
             else src = api ?? throw new InvalidOperationException("Dispatch Bench link not set up: AssetTrack is not on SQL Server and no Bench web server URL / user is given");
         }
         var source = src.Name;
+        try { BenchMasters.LastResult = await BenchMasters.Sync(db, src); }          // Plant + Customer masters come from the Bench (one way)
+        catch (Exception e)
+        {
+            BenchMasters.LastResult = new Dictionary<string, object?> { ["ok"] = false, ["error"] = Cut(e.Message, 200) };
+            log.LogWarning("bench masters: {E}", e.Message);
+            db.ChangeTracker.Clear();
+        }
         JsonArray disp;
         try { disp = (await src.Fetch("/api/dispatches/recent?limit=300"))["dispatches"] as JsonArray ?? []; }
         catch (Exception e) when (src.Name == "SQL" && api != null)
@@ -167,7 +174,7 @@ public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, I
             if (pk != null && pk.Status != "OPEN") { if (await SyncTripCards(no, lp)) changedPlants.Add(plant); continue; }
             if (pk is null)
             {
-                pk = new PickList { PicklistNo = no, PlantCode = plant, CustomerCode = CustomerFor(cfg, (d["customer_code"] ?? d["customer"] ?? d["plant"])?.ToString()?.Trim() ?? ""),
+                pk = new PickList { PicklistNo = no, PlantCode = plant, CustomerCode = CustomerFor(cfg, (d["customer_code"] ?? d["customer"] ?? d["plant"])?.ToString()?.Trim() ?? "", BenchMasters.OracleMap),
                     DispatchType = "CUSTOMER", Source = "DISPATCH_BENCH", ExtRef = did, Qty = 0, PartQty = 0, Status = "OPEN", CreatedBy = "DISPATCH_BENCH",
                     Remarks = string.Join(" · ", new[] { d["trip_id"] is { } t ? $"Bench trip {t}" : null, d["section"]?.ToString(), d["shift_name"]?.ToString(), d["segment"]?.ToString() }
                                                     .Where(x => !string.IsNullOrEmpty(x))) };
@@ -195,7 +202,7 @@ public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, I
         var err = string.Join(" · ", new[] { note, noPlant > 0 ? $"{noPlant} dispatch(es) without a known AIS plant - set the plant map or default plant" : null }.Where(x => x != null));
         State.last_ok = DateTime.UtcNow; State.last_error = err.Length > 0 ? err : null; State.created = created; State.updated = updated;
         State.lpns = nLpn; State.plants = perPlant; State.no_plant = noPlant; State.source = source;
-        return new { dispatches = disp.Count, created, updated, lpns = nLpn, plants = perPlant, no_plant = noPlant, source };
+        return new { dispatches = disp.Count, created, updated, lpns = nLpn, plants = perPlant, no_plant = noPlant, source, masters = BenchMasters.LastResult };
     }
 }
 

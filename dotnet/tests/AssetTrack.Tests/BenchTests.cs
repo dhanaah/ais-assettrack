@@ -11,11 +11,13 @@ using Xunit;
 
 namespace AssetTrack.Tests;
 
-class FakeBench(JsonObject trips, Dictionary<string, JsonArray> picks) : IBenchSource
+class FakeBench(JsonObject trips, Dictionary<string, JsonArray> picks, JsonObject? masters = null) : IBenchSource
 {
     public string Name => "TEST";
     public Task<JsonObject> Fetch(string path)
     {
+        if (path.StartsWith("/api/masters/shared"))
+            return masters is null ? throw new InvalidOperationException("no masters in this fake") : Task.FromResult((JsonObject)masters.DeepClone());
         if (path.StartsWith("/api/dispatches/recent")) return Task.FromResult((JsonObject)trips.DeepClone());
         var id = System.Web.HttpUtility.ParseQueryString(new Uri("http://x" + path).Query)["dispatch_id"]!;
         return Task.FromResult(new JsonObject { ["picks"] = picks[id].DeepClone() });
@@ -98,6 +100,52 @@ public class BenchTests : IDisposable
         db.ChangeTracker.Clear();
         await pull.Pull(new FakeBench(trips, picks));
         Assert.Equal("CANCELLED", (await db.PickLists.FindAsync("DB-AAC-77"))!.Status);
+    }
+
+    [Fact]
+    public async Task Masters_come_from_the_bench()
+    {
+        using (var s0 = app.Services.CreateScope())
+        {
+            var d0 = s0.ServiceProvider.GetRequiredService<AppDb>();
+            d0.Customers.Add(new Customer { Code = "KIA", PlantCode = "AAC", Name = "old", HoldingLimitDays = 45 });    // AssetTrack row under the short code
+            d0.Customers.Add(new Customer { Code = "OLD9", PlantCode = "AAC", Name = "gone", FromBench = true });
+            await d0.SaveChangesAsync();
+        }
+        var masters = new JsonObject
+        {
+            ["plants"] = new JsonArray(new JsonObject { ["code"] = "AAC", ["name"] = "AIS Chennai", ["org_code"] = "CL1" }, new JsonObject { ["code"] = "ASP", ["name"] = "AIS Pune" }),
+            ["customers"] = new JsonArray(
+                new JsonObject { ["code"] = "KIA", ["name"] = "Kia India", ["oracle_cust_no"] = "5501", ["ctype"] = "oem", ["gstin"] = "33AAA", ["city"] = "Anantapur", ["plants"] = new JsonArray("AAC", "ASP") },
+                new JsonObject { ["code"] = "NOORA", ["name"] = "No oracle no" }),
+            ["complete"] = true,
+        };
+        var trips = new JsonObject { ["dispatches"] = new JsonArray(new JsonObject { ["id"] = "90", ["customer_code"] = "KIA", ["sent_at"] = DateTime.Now.ToString("s") }) };
+        using var s = app.Services.CreateScope();
+        var db = s.ServiceProvider.GetRequiredService<AppDb>();
+        var r = JsonSerializer.SerializeToElement(await s.ServiceProvider.GetRequiredService<BenchPull>().Pull(new FakeBench(trips, new() { ["90"] = new(P("Q1", "Accepted")) }, masters)));
+        var m = r.GetProperty("masters");
+        Assert.True(m.GetProperty("ok").GetBoolean());
+        Assert.Equal("NOORA", m.GetProperty("missing_oracle_no")[0].GetString());
+        Assert.Equal(1, m.GetProperty("released").GetInt32());
+        db.ChangeTracker.Clear();
+        var aac = (await db.Plants.FindAsync("AAC"))!;
+        Assert.Equal(("AIS Chennai", true, "CL1"), (aac.Name, aac.FromBench, aac.EbsOrgId));
+        var k = db.Customers.Single(x => x.Code == "5501" && x.PlantCode == "AAC");             // renamed to the Oracle no., AssetTrack fields kept
+        Assert.Equal(("Kia India", "OEM", "33AAA", 45, "KIA"), (k.Name, k.Ctype, k.Gstin, k.HoldingLimitDays, k.BenchCode));
+        Assert.True(db.Customers.Any(x => x.Code == "5501" && x.PlantCode == "ASP"));
+        Assert.False(db.Customers.Single(x => x.Code == "OLD9").FromBench);                       // no longer in the Bench: released
+        Assert.Equal("5501", (await db.PickLists.FindAsync("DB-AAC-90"))!.CustomerCode);         // new trip uses the Oracle no.
+    }
+
+    [Fact]
+    public async Task Oracle_challan_stub()
+    {
+        using var s = app.Services.CreateScope();
+        var (ok, no, _) = await s.ServiceProvider.GetRequiredService<AssetTrack.Api.Integration.Ebs>().CreateChallan(new PickList { PicklistNo = "X1", PlantCode = "AAC" });
+        Assert.True(ok); Assert.StartsWith("ORC-AAC-", no);
+        var db = s.ServiceProvider.GetRequiredService<AppDb>(); await db.SaveChangesAsync();
+        Assert.Equal(1, db.IntegrationLogs.Count(x => x.System == "EBS" && x.Op == "CHALLAN" && x.Ok == 1));
     }
 
     [Fact]
