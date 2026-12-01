@@ -373,3 +373,16 @@ public class PickListLpn
     public DateTime ScannedAt { get; set; } = DateTime.UtcNow;
     public string? UserId { get; set; }
 }
+
+public class IntegrationLog
+{
+    public int Id { get; set; }
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string System { get; set; } = "";
+    public string Op { get; set; } = "";
+    public string Ref { get; set; } = "-";
+    public int Ok { get; set; }
+    public string? Message { get; set; }
+    public string? Request { get; set; }
+    public string? Response { get; set; }
+}

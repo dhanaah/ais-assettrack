@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AssetTrack.Api.Bench;
 using AssetTrack.Api.Data;
 using AssetTrack.Api.Gcs;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,6 +120,32 @@ public class LoadingTests : IDisposable
             var b = await d.Content.ReadAsByteArrayAsync();
             Assert.StartsWith("%PDF", Encoding.ASCII.GetString(b, 0, 4));
             File.WriteAllBytes("pdf-out/" + file, b);
+        }
+
+        // reprint on the plant printer (RAW 9100): a fake network printer receives the gate pass and the challan
+        var lsn = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); lsn.Start();
+        var port = ((System.Net.IPEndPoint)lsn.LocalEndpoint).Port;
+        using (var s0 = app.Services.CreateScope())
+        {
+            var db0 = s0.ServiceProvider.GetRequiredService<AppDb>();
+            var pl = (await db0.Plants.FindAsync("AAC"))!; pl.GcsPrintMode = "RAW9100"; pl.GcsPrinter = $"127.0.0.1:{port}"; await db0.SaveChangesAsync();
+        }
+        var pr = await J(await Send(HttpMethod.Post, $"/api/v1/picklists/{no}/gcs-print", new { }, hht: false));
+        Assert.StartsWith("queued on 127.0.0.1", pr.GetProperty("print").GetString());
+        for (var jobs = 0; jobs < 2; jobs++)
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            using var cl = await lsn.AcceptTcpClientAsync(cts.Token);
+            using var ms = new MemoryStream(); await cl.GetStream().CopyToAsync(ms, cts.Token);
+            Assert.StartsWith("%PDF", Encoding.ASCII.GetString(ms.ToArray(), 0, 4));
+        }
+        lsn.Stop();
+        using (var s1 = app.Services.CreateScope())
+        {
+            var db1 = s1.ServiceProvider.GetRequiredService<AppDb>();
+            for (var w = 0; w < 50 && await db1.IntegrationLogs.CountAsync(x => x.System == "PRINT") < 2; w++) await Task.Delay(200);
+            Assert.Equal(2, await db1.IntegrationLogs.CountAsync(x => x.System == "PRINT" && x.Ok == 1));
+            var pl = (await db1.Plants.FindAsync("AAC"))!; pl.GcsPrintMode = "OFF"; await db1.SaveChangesAsync();
         }
 
         // OUT gate: GCS QR refused, challan accepted once, pallets go AT_CUSTOMER

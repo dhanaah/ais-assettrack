@@ -88,6 +88,27 @@ public static class LoadingEndpoints
             return Results.File(data, "application/pdf", $"PDI_sheet_{no}.pdf", enableRangeProcessing: false);
         });
 
+        g.MapPost("/picklists/{no}/gcs-print", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld, AssetTrack.Api.Documents.PlantPrinter printer) =>
+        {
+            var p = await auth.Current(ctx);
+            var k = await db.PickLists.FindAsync(no);
+            if (k?.GcsNo is null) throw new ApiError(404, "GCS not found");
+            p.RequirePlant(k.PlantCode);
+            p.RequireAny("OUT_GATE_SCAN", "DOCK_SCAN", "LOGISTICS_APPROVE", "CHALLAN_REQUEST");
+            string[] doneSt = ["APPROVED", "DISPATCHED", "CLOSED"];
+            var ok = doneSt.Contains(k.Status) || k.Status == "LINKED" && k.LinkedPicklist != null && await db.PickLists.FindAsync(k.LinkedPicklist) is { } t && doneSt.Contains(t.Status);
+            if (!ok) throw new ApiError(400, $"GCS {k.GcsNo} is {k.Status} - loading not finished, no gate pass with QR to print (use GCS (no QR) for a preview)");
+            var n = await db.PickListLines.CountAsync(x => x.PicklistNo == no);
+            var plant = (await db.Plants.FindAsync(k.PlantCode))!;
+            var res = new Dictionary<string, object?>
+            {
+                ["pdf"] = Path.GetFileName(printer.GcsPath(k)), ["challan_pdf"] = k.ChallanNo is null ? null : Path.GetFileName(printer.ChallanPath(k)),
+                ["print"] = printer.Queue(no, p.User.Id, ld.GcsQr(k, n), plant),
+            };
+            auth.Audit(p, "GCS_REPRINT", "picklist", no, ctx, newValue: res); await db.SaveChangesAsync();
+            return Results.Ok(res);
+        });
+
         g.MapPost("/picklists/{no}/confirm", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld) =>
         {
             var p = await auth.Current(ctx); p.RequireHht();

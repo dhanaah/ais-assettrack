@@ -11,7 +11,7 @@ namespace AssetTrack.Api.Gcs;
 
 /// <summary>Security loads the vehicle pallet by pallet against the GCS; when every pallet the GCS names is on, loading finishes by
 /// itself: challan number, status APPROVED, signed gate QR. Same rules as documents.py load_pallet / confirm. Developed by RYZ Systems</summary>
-public class Loading(AppDb db, PdiMatch match, ServerOptions opt)
+public class Loading(AppDb db, PdiMatch match, ServerOptions opt, AssetTrack.Api.Documents.PlantPrinter printer)
 {
     static string? Cut(string? v, int n) => string.IsNullOrEmpty(v) ? null : v.Length > n ? v[..n] : v;
     static readonly Regex CardRe = new(@"^P\d{8,}$");
@@ -219,6 +219,7 @@ public class Loading(AppDb db, PdiMatch match, ServerOptions opt)
         auth.Audit(p, "GCS_LOADING_COMPLETE", "picklist", no, ctx, newValue: new { pallets = scanned, challan_no = k.ChallanNo, gcs = k.GcsNo });
         await db.SaveChangesAsync();
         var d = Data.Row.Of(k); d["gcs_qr"] = GcsQr(k, scanned); d["scanned"] = scanned;
+        d["print"] = printer.Queue(k.PicklistNo, p.User.Id, (string)d["gcs_qr"]!, plant);   // gate pass + challan on the plant printer
         return d;
     }
 }

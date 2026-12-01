@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.10 (challan PDF Rule 55 with 3 copies, PDI check sheet PDF)
+Version 2.0.0-alpha.11 (gate pass + challan auto-print on the plant printer, GCS reprint)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:

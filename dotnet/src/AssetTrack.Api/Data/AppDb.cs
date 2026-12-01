@@ -15,6 +15,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
+    public DbSet<IntegrationLog> IntegrationLogs => Set<IntegrationLog>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -58,6 +59,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Device>().ToTable("devices").HasKey(x => x.DeviceId);
         b.Entity<Setting>().ToTable("settings").HasKey(x => x.Key);
         b.Entity<AuditLog>().ToTable("audit_log").HasKey(x => x.Id);
+        b.Entity<IntegrationLog>().ToTable("integration_log").HasKey(x => x.Id);
         b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
         b.Entity<PalletType>().ToTable("pallet_types").HasKey(x => x.Code);
         b.Entity<Pallet>().ToTable("pallets").HasKey(x => x.PalletNo);
