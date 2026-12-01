@@ -27,6 +27,14 @@ public class Principal(User user, HashSet<string> perms)
     public string? Plant { get; set; } = user.PlantCode;
     public bool Has(string p) => Perms.Contains(p);
     public string? ScopePlant(string? requested) => Plant ?? requested;
+    public bool Hht { get; set; }
+    /// <summary>hht(perm): only from a registered HHT (x-device: HHT + x-device-id), with the permission.</summary>
+    public void RequireHht(string? perm = null)
+    {
+        if (!Hht) throw new ApiError(403, "Operations are allowed only from the HHT app. The web / server is for masters, uploads, reports, dashboard, live view and challan printing.");
+        if (perm != null) Require(perm);
+    }
+    public void RequireAny(params string[] ps) { if (!ps.Any(Has)) throw new ApiError(403, $"Permission {string.Join(" / ", ps)} required"); }
     public void Require(string p) { if (!Perms.Contains(p)) throw new ApiError(403, $"Permission {p} required"); }
     public void RequirePlant(string? plant) { if (Plant != null && plant != Plant) throw new ApiError(403, "Plant restriction: not your plant"); }
 }
@@ -128,7 +136,7 @@ public class AuthService(AppDb db, ServerOptions opt)
         if (user.MustChangePw && (user.UserId == opt.AdminUser || !IsHht(req)) && !path.StartsWith("/api/v1/auth/")
             && !(req.Method == "GET" && PwFreeGets.Contains(path)))
             throw new ApiError(403, "Change your password first (Users > My account)");
-        var p = new Principal(user, await LoadPerms(user));
+        var p = new Principal(user, await LoadPerms(user)) { Hht = IsHht(req) };
         var want = req.Headers["x-plant"].ToString().Trim().ToUpperInvariant();
         if (want.Length > 0 && want != (user.PlantCode ?? ""))
         {

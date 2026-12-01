@@ -345,3 +345,31 @@ public class GcsLinkRequest
     public DateTime? DecidedAt { get; set; }
     public string? DecisionNote { get; set; }
 }
+
+/// <summary>A pallet on a load (scanned / loaded on the vehicle).</summary>
+public class PickListLine
+{
+    public int Id { get; set; }
+    public string PicklistNo { get; set; } = "";
+    public string PalletNo { get; set; } = "";
+    public DateTime ScannedAt { get; set; } = DateTime.UtcNow;
+    public string? UserId { get; set; }
+    public string? DeviceId { get; set; }
+    public DateTime? LoadedAt { get; set; }
+    public string? LoadedBy { get; set; }
+}
+
+/// <summary>A part card on a load (with its pallet).</summary>
+public class PickListLpn
+{
+    public int Id { get; set; }
+    public string PicklistNo { get; set; } = "";
+    public string LpnNo { get; set; } = "";
+    public string? PalletNo { get; set; }
+    public string? PartNo { get; set; }
+    public int Qty { get; set; }
+    public string? PdiResult { get; set; }
+    public string? PdiRemarks { get; set; }
+    public DateTime ScannedAt { get; set; } = DateTime.UtcNow;
+    public string? UserId { get; set; }
+}
