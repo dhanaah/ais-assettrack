@@ -555,3 +555,58 @@ public class Lpn
     public string? WmsSubinv { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>After PDI OK the LPN moves to the sub-inventory set for customer + part (blank = any).</summary>
+public class SubInvRule
+{
+    public int Id { get; set; }
+    public string PlantCode { get; set; } = "";
+    public string? CustomerCode { get; set; }
+    public string? PartNo { get; set; }
+    public string OkSubinv { get; set; } = "";
+    public string? OkLocator { get; set; }
+    public string? RejectSubinv { get; set; }
+    public bool Active { get; set; } = true;
+}
+
+/// <summary>Sub-inventory transfer sent to EBS. CONFIRMED only after (1) EBS accepted AND (2) EBS on-hand verified.</summary>
+public class LpnTxn
+{
+    public int Id { get; set; }
+    public string LpnNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string? PicklistNo { get; set; }
+    public string Reason { get; set; } = "";
+    public string? FromSubinv { get; set; }
+    public string ToSubinv { get; set; } = "";
+    public string? ToLocator { get; set; }
+    public int Qty { get; set; }
+    public string Status { get; set; } = "PENDING";
+    public string? EbsTxnId { get; set; }
+    public DateTime? AckAt { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public int Attempts { get; set; }
+    public string? Message { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Customer blanket PO = master data for the SO: PO number and schedule qty per part.</summary>
+public class BlanketOrder
+{
+    public int Id { get; set; }
+    public string PlantCode { get; set; } = "";
+    public string CustomerCode { get; set; } = "";
+    public string PartNo { get; set; } = "";
+    public string? CustomerPartNo { get; set; }
+    public string BlanketNo { get; set; } = "";
+    public string PoNumber { get; set; } = "";
+    public int ScheduleQty { get; set; }
+    public int ReleasedQty { get; set; }
+    public DateTime? ValidFrom { get; set; }
+    public DateTime? ValidTo { get; set; }
+    public string DispatchType { get; set; } = "CUSTOMER";
+    public string? ToPlant { get; set; }
+    public bool Active { get; set; } = true;
+    public string? Notes { get; set; }
+}

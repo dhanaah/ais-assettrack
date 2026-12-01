@@ -103,4 +103,82 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
         }
         LogSys("GCS", "IN_CLOSE", sl.SlipNo, Mode == "STUB", $"{Mode.ToLowerInvariant()} qty={received}");
     }
+    async Task<JsonObject> Get(string url, string query)
+    {
+        var c = http.CreateClient("ebs");
+        c.Timeout = TimeSpan.FromSeconds(int.TryParse(Cfg("TimeoutSec", "PALLET_INTEGRATION_TIMEOUT"), out var t) ? t : 20);
+        var req = new HttpRequestMessage(HttpMethod.Get, url + (url.Contains('?') ? "&" : "?") + query);
+        if (Cfg("EbsAuth", "PALLET_EBS_AUTH") is { } a) req.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(a)));
+        var r = await c.SendAsync(req); r.EnsureSuccessStatusCode();
+        return await r.Content.ReadFromJsonAsync<JsonObject>() ?? [];
+    }
+
+    /// <summary>Confirmation 1: EBS accepts the LPN sub-inventory transfer and returns its transaction id.</summary>
+    public async Task<(bool Ok, string? TxnId, string Msg)> SubinvTransfer(LpnTxn t)
+    {
+        var payload = new { lpn = t.LpnNo, org = t.PlantCode, from_subinv = t.FromSubinv, to_subinv = t.ToSubinv, to_locator = t.ToLocator, qty = t.Qty, reason = t.Reason, @ref = t.PicklistNo };
+        switch (Mode)
+        {
+            case "OFF": LogSys("EBS", "SUBINV_XFER", t.LpnNo, false, "OFF", payload); return (false, null, "EBS unavailable - queued");
+            case "STUB": var tid = $"MTL{t.Id:D7}"; LogSys("EBS", "SUBINV_XFER", t.LpnNo, true, "stub", payload, new { txn_id = tid }); return (true, tid, "stub");
+        }
+        try
+        {
+            var url = Cfg("EbsSubinvUrl", "PALLET_EBS_SUBINV_URL") ?? throw new InvalidOperationException("Integration:EbsSubinvUrl not set");
+            var resp = await Post(url, payload);
+            var st = (resp["status"]?.ToString() ?? "S").ToUpperInvariant();
+            if (st is not ("S" or "SUCCESS" or "OK")) throw new InvalidOperationException(resp["message"]?.ToString() ?? $"EBS status {st}");
+            var id = (resp["txn_id"] ?? resp["TRANSACTION_ID"])?.ToString();
+            LogSys("EBS", "SUBINV_XFER", t.LpnNo, true, "ok", payload, resp); return (true, id, "ok");
+        }
+        catch (Exception e) { LogSys("EBS", "SUBINV_XFER", t.LpnNo, false, e.Message, payload); return (false, null, e.Message); }
+    }
+
+    /// <summary>Confirmation 2: EBS on-hand read back - the LPN really sits in the target sub-inventory.</summary>
+    public async Task<(bool Ok, string? Sub, string Msg)> VerifyOnhand(LpnTxn t)
+    {
+        switch (Mode)
+        {
+            case "OFF": LogSys("EBS", "ONHAND_VERIFY", t.LpnNo, false, "OFF"); return (false, null, "EBS unavailable");
+            case "STUB": LogSys("EBS", "ONHAND_VERIFY", t.LpnNo, true, "stub", null, new { subinventory = t.ToSubinv }); return (true, t.ToSubinv, "stub");
+        }
+        try
+        {
+            var url = Cfg("EbsOnhandUrl", "PALLET_EBS_ONHAND_URL") ?? throw new InvalidOperationException("Integration:EbsOnhandUrl not set");
+            var resp = await Get(url, $"lpn={Uri.EscapeDataString(t.LpnNo)}&org={Uri.EscapeDataString(t.PlantCode)}");
+            var sub = (resp["subinventory"] ?? resp["SUBINVENTORY_CODE"])?.ToString() ?? "";
+            var ok = string.Equals(sub, t.ToSubinv, StringComparison.OrdinalIgnoreCase);
+            LogSys("EBS", "ONHAND_VERIFY", t.LpnNo, ok, ok ? "ok" : $"EBS shows {sub}", null, resp);
+            return (ok, sub, ok ? "ok" : $"EBS on-hand shows {(sub.Length > 0 ? sub : "nothing")}, expected {t.ToSubinv}");
+        }
+        catch (Exception e) { LogSys("EBS", "ONHAND_VERIFY", t.LpnNo, false, e.Message); return (false, null, e.Message); }
+    }
+
+    /// <summary>Sales order in EBS after PDI: FG part dispatch from the blanket order (PO / schedule), else a returnable pallet SO.</summary>
+    public async Task<(bool Ok, string? So, string Msg)> PostSaleOrder(PickList k)
+    {
+        object payload;
+        if (k.PartNo != null)
+        {
+            var bo = k.BlanketId is { } bid ? await db.BlanketOrders.FindAsync(bid) : null;
+            var lpns = db.PickListLpns.Where(x => x.PicklistNo == k.PicklistNo && x.PdiResult == "OK").Select(x => new { lpn = x.LpnNo, qty = x.Qty }).ToList();
+            var plant = await db.Plants.FindAsync(k.PlantCode);
+            payload = new { org_id = plant?.EbsOrgId, order_type = k.DispatchType == "STOCK_TRANSFER" ? "INTERNAL" : "STANDARD", customer = k.CustomerCode, to_plant = k.ToPlant,
+                blanket_no = bo?.BlanketNo, po_number = k.PoNumber, item = k.PartNo, customer_item = bo?.CustomerPartNo, qty = k.PartQty, picklist_no = k.PicklistNo, lpns, pallets = k.Qty };
+        }
+        else payload = new { org_id = (string?)null, customer = k.CustomerCode, item = k.PalletType ?? "PALLET", qty = k.Qty, picklist_no = k.PicklistNo, returnable = true };
+        switch (Mode)
+        {
+            case "OFF": LogSys("EBS", "SO_CREATE", k.PicklistNo, false, "integration OFF", payload); return (false, null, "EBS unavailable (OFF) - queued");
+            case "STUB": var so = $"SO{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 10_000_000}"; LogSys("EBS", "SO_CREATE", k.PicklistNo, true, "stub", payload, new { so }); return (true, so, $"stub SO {so}");
+        }
+        try
+        {
+            var url = Cfg("EbsSoUrl", "PALLET_EBS_SO_URL") ?? throw new InvalidOperationException("Integration:EbsSoUrl not set");
+            var resp = await Post(url, payload);
+            var so = (resp["so_number"] ?? resp["ORDER_NUMBER"])?.ToString();
+            LogSys("EBS", "SO_CREATE", k.PicklistNo, true, "ok", payload, resp); return (true, so, "ok");
+        }
+        catch (Exception e) { LogSys("EBS", "SO_CREATE", k.PicklistNo, false, e.Message, payload); return (false, null, e.Message); }
+    }
 }

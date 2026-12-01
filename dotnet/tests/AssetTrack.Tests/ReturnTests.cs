@@ -244,4 +244,36 @@ public class ReturnTests : IDisposable
         Assert.Equal("AVAILABLE", db2.Lpns.Find("L2")!.Status);     // its reservation freed by the swap to L4
         Assert.Equal(2, db2.PickListLines.Count(x => x.PicklistNo == "PL-1"));
     }
+    [Fact]
+    public async Task Pdi_then_ebs_transfer_and_sales_order()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.Plants.Find("AAC")!.RejectSubinv = "REJ";
+            db.SubInvRules.Add(new SubInvRule { PlantCode = "AAC", OkSubinv = "FG WH OE", OkLocator = "D1" });
+            db.BlanketOrders.Add(new BlanketOrder { Id = 7, PlantCode = "AAC", CustomerCode = "5501", PartNo = "FG.1", BlanketNo = "BO-1", PoNumber = "PO-1", ScheduleQty = 100 });
+            db.PickLists.Add(new PickList { PicklistNo = "PL-2", PlantCode = "AAC", CustomerCode = "5501", DispatchType = "CUSTOMER", PartNo = "FG.1", PartQty = 20, Qty = 1, Status = "PDI_PENDING", BlanketId = 7 });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00040-0000040", HomePlant = "AAC", Status = "ALLOCATED", PicklistNo = "PL-2", LocationPlant = "AAC", Zone = "FGWH" });
+            foreach (var n in new[] { "M1", "M2" })
+            {
+                db.Lpns.Add(new Lpn { LpnNo = n, PlantCode = "AAC", PartNo = "FG.1", Qty = 10, PalletNo = "AIS-AAC-RW-00040-0000040", Status = "PICKED", PicklistNo = "PL-2", Subinventory = "FG STAGE" });
+                db.PickListLpns.Add(new PickListLpn { PicklistNo = "PL-2", LpnNo = n, PalletNo = "AIS-AAC-RW-00040-0000040", PartNo = "FG.1", Qty = 10 });
+            }
+            db.PickListLines.Add(new PickListLine { PicklistNo = "PL-2", PalletNo = "AIS-AAC-RW-00040-0000040" });
+            db.SaveChanges();
+        }
+        Assert.Contains("not yet checked", (await J(await Send(HttpMethod.Post, "/api/v1/picklists/PL-2/pdi-complete"))).GetProperty("detail").GetString());
+        var r = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new { events = new[] { Ev("q1", "PDI_MARK", new { picklist_no = "PL-2", scanned = "AIS-AAC-RW-00040-0000040", result = "OK" }) } }));
+        Assert.Equal("2 LPN OK", r.GetProperty("results")[0].GetProperty("result").GetString());
+        var c = await J(await Send(HttpMethod.Post, "/api/v1/picklists/PL-2/pdi-complete"));
+        Assert.Equal("READY", c.GetProperty("status").GetString());          // STUB EBS: transfer accepted + verified, SO created
+        Assert.StartsWith("SO", c.GetProperty("so_number").GetString());
+        using var s2 = app.Services.CreateScope();
+        var db2 = s2.ServiceProvider.GetRequiredService<AppDb>();
+        Assert.Equal(("CONFIRMED", "FG WH OE", "D1", "PDI_OK"), (db2.Lpns.Find("M1")!.TxnState, db2.Lpns.Find("M1")!.Subinventory, db2.Lpns.Find("M1")!.Locator, db2.Lpns.Find("M1")!.Status));
+        Assert.Equal(2, db2.LpnTxns.Count(t => t.PicklistNo == "PL-2" && t.Status == "CONFIRMED"));
+        Assert.Equal(20, db2.BlanketOrders.Find(7)!.ReleasedQty);
+    }
 }

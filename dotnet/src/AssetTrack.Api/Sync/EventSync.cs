@@ -14,9 +14,9 @@ public record PushIn(List<EventIn> events);
 /// <summary>HHT event push (idempotent by event_id), same rules as sync.py. On .NET so far: PALLET_SCAN_YARD (pallet yard receiving
 /// against a return slip / other-plant challan / no document), DAMAGE_MARK, TAG_REPLACE_REQ, HEARTBEAT. One bad event never
 /// breaks the batch: it is REJECTED and the rest go on. Developed by RYZ Systems</summary>
-public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock)
+public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock, Pdi pdi)
 {
-    static readonly string[] Later = ["PDI_MARK"];
+    static readonly string[] Later = [];
     const int RetentionDays = 90;
 
     public async Task<object> Push(PushIn body, Principal p, HttpContext ctx)
@@ -127,6 +127,14 @@ public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock)
                 if (e.event_type == "PALLET_UNSCAN_DOCK") return ("APPLIED", await dock.Unscan(k, sc, plant, p.User.UserId, e.device_id, e.event_id));
                 var (msg, alerts) = await dock.Scan(k, sc, plant, S(pl, "pallet"), p.User.UserId, e.device_id, e.event_id);
                 return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg + (alerts.Count > 0 ? " | ⚠ " + string.Join(" | ", alerts) : ""));
+            }
+            case "PDI_MARK":
+            {
+                p.RequireAny("PDI_CHECK", "PACK_PDI");
+                var k = await db.PickLists.FindAsync(S(pl, "picklist_no") ?? "");
+                if (k is null || k.PlantCode != plant) throw new ApiError(400, "Pick list not found for this plant");
+                var (msg, alerts) = await pdi.Mark(k, S(pl, "scanned") ?? throw new ApiError(400, "Missing field 'scanned'"), S(pl, "result") ?? "OK", S(pl, "remarks"), p.User.UserId, e.device_id);
+                return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg);
             }
             case "PALLET_MOVE":
             {

@@ -26,6 +26,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RetryQueue> RetryQueue => Set<RetryQueue>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Lpn> Lpns => Set<Lpn>();
+    public DbSet<SubInvRule> SubInvRules => Set<SubInvRule>();
+    public DbSet<LpnTxn> LpnTxns => Set<LpnTxn>();
+    public DbSet<BlanketOrder> BlanketOrders => Set<BlanketOrder>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -87,6 +90,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Event>().ToTable("events").HasKey(x => x.EventId);
         b.Entity<Event>().HasIndex(x => x.ReceivedTs); b.Entity<Event>().HasIndex(x => x.DeviceId);
         b.Entity<Lpn>().ToTable("lpns").HasKey(x => x.LpnNo);
+        b.Entity<SubInvRule>().ToTable("subinv_rules").HasKey(x => x.Id);
+        b.Entity<LpnTxn>().ToTable("lpn_txns").HasKey(x => x.Id);
+        b.Entity<LpnTxn>().HasIndex(x => x.PicklistNo); b.Entity<LpnTxn>().HasIndex(x => x.Status);
+        b.Entity<BlanketOrder>().ToTable("blanket_orders").HasKey(x => x.Id);
+        b.Entity<BlanketOrder>().HasIndex(x => new { x.PlantCode, x.CustomerCode, x.PartNo, x.PoNumber }).IsUnique().HasDatabaseName("uq_blanket");
         b.Entity<Lpn>().HasIndex(x => x.PalletNo); b.Entity<Lpn>().HasIndex(x => x.Status); b.Entity<Lpn>().HasIndex(x => x.PartNo);
         b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
         b.Entity<PalletType>().ToTable("pallet_types").HasKey(x => x.Code);

@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.17 (HHT dock scan / unscan: part cards, pallets, GCS checks, empty return)
+Version 2.0.0-alpha.18 (QA / PDI of FG part lists, EBS sub-inventory transfer with double confirmation, sales order)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
