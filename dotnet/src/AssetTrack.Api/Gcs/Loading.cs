@@ -50,10 +50,11 @@ public class Loading(AppDb db, PdiMatch match, ServerOptions opt, AssetTrack.Api
     {
         var s = scanned.Trim();
         if (s.StartsWith('{') && ParsePalletQr(s) is { } q) s = q.PalletNo;
+        if (await db.Tags.FindAsync(s) is { PalletNo: { } tp }) return await db.Pallets.FindAsync(tp);     // tag master first (as resolve_tag)
         return await db.Pallets.FindAsync(s) ?? await db.Pallets.FirstOrDefaultAsync(x => x.CurrentTag == s);
     }
 
-    async Task<Pallet?> RegisterFromQr(QrInfo info, string plant, string user)
+    public async Task<Pallet?> RegisterFromQr(QrInfo info, string plant, string user)
     {
         if (info.Owner is null || await db.Plants.FindAsync(info.Owner) is null || await db.Pallets.FindAsync(info.PalletNo) != null) return null;
         var own = info.Owner == plant;

@@ -515,3 +515,20 @@ public class RetryQueue
     public string? LastError { get; set; }
     public string Status { get; set; } = "PENDING";
 }
+
+/// <summary>Inbox of HHT events; event_id is the client UUID, so a resend is never applied twice.</summary>
+public class Event
+{
+    public string EventId { get; set; } = "";
+    public string DeviceId { get; set; } = "";
+    public string UserId { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string EventType { get; set; } = "";
+    public string Payload { get; set; } = "{}";
+    public DateTime LocalTs { get; set; }
+    public DateTime ReceivedTs { get; set; } = DateTime.UtcNow;
+    public string? AppVersion { get; set; }
+    public bool Offline { get; set; }
+    public string Status { get; set; } = "APPLIED";
+    public string? Result { get; set; }
+}

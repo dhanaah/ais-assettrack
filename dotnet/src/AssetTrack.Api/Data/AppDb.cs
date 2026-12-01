@@ -24,6 +24,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<GateEntry> GateEntries => Set<GateEntry>();
     public DbSet<ScanMiss> ScanMisses => Set<ScanMiss>();
     public DbSet<RetryQueue> RetryQueue => Set<RetryQueue>();
+    public DbSet<Event> Events => Set<Event>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -82,6 +83,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<ScanMiss>().ToTable("scan_misses").HasKey(x => x.Id);
         b.Entity<ScanMiss>().HasIndex(x => x.Ts); b.Entity<ScanMiss>().HasIndex(x => x.PalletNo);
         b.Entity<RetryQueue>().ToTable("retry_queue").HasKey(x => x.Id);
+        b.Entity<Event>().ToTable("events").HasKey(x => x.EventId);
+        b.Entity<Event>().HasIndex(x => x.ReceivedTs); b.Entity<Event>().HasIndex(x => x.DeviceId);
         b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
         b.Entity<PalletType>().ToTable("pallet_types").HasKey(x => x.Code);
         b.Entity<Pallet>().ToTable("pallets").HasKey(x => x.PalletNo);

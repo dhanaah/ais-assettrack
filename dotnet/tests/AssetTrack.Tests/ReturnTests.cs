@@ -101,4 +101,59 @@ public class ReturnTests : IDisposable
         Assert.Contains("Slip is IN_GATE", (await J(await Send(HttpMethod.Post, "/api/v1/slips/KIA-0007/gate-in", new { qr }))).GetProperty("detail").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/api/v1/slips/KIA-0007/gate-in", new { qr }, hht: false)).StatusCode);
     }
+    object Ev(string id, string type, object payload) => new { event_id = id, device_id = "YARD-01", event_type = type, payload, local_ts = DateTime.UtcNow };
+
+    [Fact]
+    public async Task Yard_receives_the_option_b_pallets()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            for (var i = 1; i <= 3; i++)
+                db.Pallets.Add(new Pallet { PalletNo = $"AIS-AAC-RW-0000{i}-000000{i}", HomePlant = "AAC", PalletType = "RW", Status = "AT_CUSTOMER", CustomerCode = "5501", DispatchDate = DateTime.UtcNow.AddDays(-9) });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00009-0000009", HomePlant = "AAC", PalletType = "RW", Status = "AVAILABLE", LocationPlant = "AAC" });
+            db.SaveChanges();
+        }
+        var no = (await J(await Send(HttpMethod.Post, "/api/v1/slips", new { customer_code = "5501", mode = "B2", declared_qty = 3, doc_photo_count = 1 }))).GetProperty("slip_no").GetString()!;
+        var r = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new
+        {
+            events = new[]
+            {
+                Ev("e1", "PALLET_SCAN_YARD", new { slip_no = no, scanned = "AIS-AAC-RW-00001-0000001" }),
+                Ev("e2", "PALLET_SCAN_YARD", new { slip_no = no, scanned = "AIS-AAC-RW-00002-0000002" }),
+                Ev("e3", "PALLET_SCAN_YARD", new { slip_no = no, scanned = "AIS-AAC-RW-00003-0000003", damaged = true }),
+                Ev("e4", "PALLET_SCAN_YARD", new { slip_no = no, scanned = "AIS-AAC-RW-00009-0000009" }),     // already in the plant
+                Ev("e5", "PALLET_SCAN_YARD", new { scanned = "XX-UNKNOWN" }),
+                Ev("e6", "PALLET_SCAN_DOCK", new { picklist_no = "P1", scanned = "X" }),
+                Ev("e7", "PALLET_SCAN_YARD", new { slip_no = "NO-SUCH", scanned = "AIS-AAC-RW-00001-0000001" }),
+            },
+        }));
+        var res = r.GetProperty("results").EnumerateArray().ToDictionary(x => x.GetProperty("event_id").GetString()!, x => (x.GetProperty("status").GetString(), x.GetProperty("result").GetString()));
+        Assert.Equal(("APPLIED", "AIS-AAC-RW-00001-0000001 AVAILABLE"), res["e1"]);
+        Assert.Equal("EXCEPTION", res["e3"].Item1); Assert.Contains("DAMAGED", res["e3"].Item2);
+        Assert.Contains("ALREADY_IN", res["e4"].Item2);
+        Assert.Contains("quarantined", res["e5"].Item2);
+        Assert.Equal("REJECTED", res["e6"].Item1);
+        Assert.Contains("not endorsed at the IN gate", res["e7"].Item2);
+        // resend: answered from the inbox, never applied twice
+        var again = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new { events = new[] { Ev("e1", "PALLET_SCAN_YARD", new { slip_no = no, scanned = "AIS-AAC-RW-00001-0000001" }) } }));
+        Assert.True(again.GetProperty("results")[0].GetProperty("duplicate").GetBoolean());
+        var d = await J(await Send(HttpMethod.Get, $"/api/v1/slips/{no}", hht: false));
+        Assert.Equal("RECEIVING", d.GetProperty("slip").GetProperty("status").GetString());
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var p1 = db.Pallets.Find("AIS-AAC-RW-00001-0000001")!;
+            Assert.Equal(("AVAILABLE", "YARD", "EMPTY", (string?)null), (p1.Status, p1.Zone, p1.LoadState, p1.CustomerCode));
+            Assert.Equal("DAMAGED", db.Pallets.Find("AIS-AAC-RW-00003-0000003")!.Status);
+            db.ReturnSlips.Find(no)!.DocPhotos = "[\"p1.jpg\"]"; db.SaveChanges();        // photo proof synced from the gate HHT
+        }
+        // 3 counted at the gate, 3 received (the ALREADY_IN pallet does not count) -> but an open DAMAGED / ALREADY_IN exception: PIN
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, $"/api/v1/slips/{no}/close", new { })).StatusCode);
+        await Send(HttpMethod.Post, $"/api/v1/slips/{no}/resolve/AIS-AAC-RW-00003-0000003", hht: false);
+        await Send(HttpMethod.Post, $"/api/v1/slips/{no}/resolve/AIS-AAC-RW-00009-0000009", hht: false);
+        var cl = await J(await Send(HttpMethod.Post, $"/api/v1/slips/{no}/close", new { }));
+        Assert.Equal("CLOSED", cl.GetProperty("status").GetString());
+    }
 }
