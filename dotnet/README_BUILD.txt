@@ -3,11 +3,9 @@ AIS AssetTrack - .NET 10 edition - build and run on the app server          Deve
 Version 2.0.0-alpha.1 (Phase 1 start: sign-in, health, plants). NOT for live use yet - test only.
 The Python AssetTrack server stays your live system.
 
-1. ONE TIME - install on the app server (admin), from https://dotnet.microsoft.com/download/dotnet/10.0
-   a) .NET 10 SDK (x64)        -> "SDK" column, "Windows x64 Installer"
-   b) .NET 10 Hosting Bundle   -> "ASP.NET Core Runtime" column, "Hosting Bundle"
-   Then restart IIS: Command Prompt as admin ->  iisreset
-   Check: Command Prompt ->  dotnet --version   -> shows 10.0.x
+1. ONE TIME - right-click INSTALL_DOTNET.bat > "Run as administrator"
+   It downloads and installs Microsoft's .NET 10 SDK (build tool) and .NET 10 Hosting Bundle (for IIS), then restarts IIS.
+   Needs internet once (about 300 MB). If downloads are blocked, it tells you what to ask IT.
 
 2. Unzip this package to e.g.  D:\AssetTrack_NET\source
 
