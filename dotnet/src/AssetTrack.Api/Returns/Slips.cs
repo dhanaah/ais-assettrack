@@ -95,7 +95,7 @@ public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOpti
             sl.DocReadQty = body.doc_read_qty ?? pals.Count;
             var types = (body.doc_types ?? []).Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key.ToUpperInvariant() is { Length: > 15 } k ? k[..15] : kv.Key.ToUpperInvariant(), kv => kv.Value);
             sl.DocTypes = types.Count > 0 ? JsonSerializer.Serialize(types) : null;
-            sl.DocTotal = body.doc_total ?? (types.Count > 0 ? types.Values.Sum() : null) ?? (sl.DocReadQty > 0 ? sl.DocReadQty : null);
+            sl.DocTotal = body.doc_total ?? (types.Count > 0 ? types.Values.Sum() : (int?)null) ?? (sl.DocReadQty > 0 ? sl.DocReadQty : null);
             if (sl.DocTotal is { } dt && dt != declared) warnings.Add($"Customer document says {dt} pallet(s), count entered {declared}");
         }
         db.ReturnSlips.Add(sl);
