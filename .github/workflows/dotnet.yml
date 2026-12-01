@@ -4,6 +4,7 @@ on:
   push:
     paths: [ 'dotnet/**', '.github/workflows/dotnet.yml' ]
   workflow_dispatch:
+permissions: { contents: write }
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,6 +22,11 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - run: dotnet build tests/AssetTrack.Tests -c Release
       - run: dotnet test tests/AssetTrack.Tests -c Release --no-build --logger "console;verbosity=normal"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: pdf-samples, path: dotnet/tests/AssetTrack.Tests/bin/Release/net10.0/pdf-out, if-no-files-found: ignore }
+      - name: Sample PDFs to the dotnet-samples pre-release (for review)
+        if: always() && github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          d=tests/AssetTrack.Tests/bin/Release/net10.0/pdf-out
+          [ -d "$d" ] || exit 0
+          gh release view dotnet-samples >/dev/null 2>&1 || gh release create dotnet-samples --prerelease --title ".NET sample documents (test output)" --notes "Built by the tests - not for use."
+          gh release upload dotnet-samples $d/*.pdf --clobber
