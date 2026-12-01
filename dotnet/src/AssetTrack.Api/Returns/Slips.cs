@@ -66,7 +66,9 @@ public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOpti
         if (await db.Plants.FindAsync(body.customer_code) != null)
             throw new ApiError(400, $"{body.customer_code} is an AIS plant - other-plant returns come with that plant's challan only (scan the challan at the IN gate)");
         var cust = await db.Customers.FirstOrDefaultAsync(x => x.Code == body.customer_code && x.PlantCode == p.Plant) ?? throw new ApiError(400, "Customer not mapped to this plant");
-        var no = body.slip_no ?? await DocNumber(p.Plant, "RTS");
+        if (declared is null or 0) throw new ApiError(400, "declared_qty required for B2");
+        if (body.doc_photo_count < 1) throw new ApiError(400, "Option B needs photo proof - take a photo of the customer's document");
+        var no = body.slip_no ?? await DocNumber(p.Plant, "RTS");          // checks first: a refused slip never uses up a number
         if (await db.ReturnSlips.FindAsync(no) is { } old)
         {
             if (body.slip_no != null && old.PlantCode == p.Plant && old.CustomerCode == body.customer_code && old.Mode == mode)
@@ -76,8 +78,6 @@ public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOpti
             }
             throw new ApiError(400, "Slip number exists");
         }
-        if (declared is null or 0) throw new ApiError(400, "declared_qty required for B2");
-        if (body.doc_photo_count < 1) throw new ApiError(400, "Option B needs photo proof - take a photo of the customer's document");
         var sl = new ReturnSlip
         {
             SlipNo = no, PlantCode = p.Plant, CustomerCode = cust.Code, Mode = mode, VehicleNo = body.vehicle_no?.ToUpperInvariant().Replace(" ", ""),
