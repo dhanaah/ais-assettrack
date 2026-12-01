@@ -241,7 +241,7 @@ public class ReturnTests : IDisposable
         using var s2 = app.Services.CreateScope();
         var db2 = s2.ServiceProvider.GetRequiredService<AppDb>();
         Assert.Equal(("ALLOCATED", "PL-1", "LOADED"), (db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.Status, db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.PicklistNo, db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.LoadState));
-        Assert.Equal("RESERVED", db2.Lpns.Find("L2")!.Status);
+        Assert.Equal("AVAILABLE", db2.Lpns.Find("L2")!.Status);     // its reservation freed by the swap to L4
         Assert.Equal(2, db2.PickListLines.Count(x => x.PicklistNo == "PL-1"));
     }
 }
