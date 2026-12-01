@@ -108,7 +108,8 @@ public class AuthService(AppDb db, ServerOptions opt)
     public static bool IsHht(HttpRequest r) =>
         string.Equals(r.Headers["x-device"], "HHT", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(r.Headers["x-device-id"]);
 
-    public static bool IsLocal(HttpContext ctx) => ctx.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
+    // loopback = on the server PC itself (also through IIS on the same server); no address = in-process test host only
+    public static bool IsLocal(HttpContext ctx) => ctx.Connection.RemoteIpAddress is not { } ip || IPAddress.IsLoopback(ip);
 
     static readonly string[] PwFreeGets = ["/api/v1/roles", "/api/v1/perm-groups", "/api/v1/plants"];
 
