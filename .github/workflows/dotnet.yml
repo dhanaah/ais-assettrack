@@ -8,6 +8,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: dotnet } }
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: 'Y', MSSQL_SA_PASSWORD: 'Test@12345678' }
+        ports: [ '1433:1433' ]
+    env:
+      AT_TEST_SQL: "Server=localhost,1433;User ID=sa;Password=Test@12345678;TrustServerCertificate=True;Encrypt=False;Initial Catalog=master"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

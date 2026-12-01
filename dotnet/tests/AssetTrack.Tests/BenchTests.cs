@@ -84,7 +84,7 @@ public class BenchTests : IDisposable
         Assert.Equal(("HOLD", false), (cards["P2"].PdiStatus, cards["P2"].RemovedAt != null));
         Assert.Equal(("REJECT", true), (cards["P3"].PdiStatus, cards["P3"].RemovedAt != null));
         Assert.Equal("PLANNED", cards["P5"].PdiStatus);
-        Assert.Equal(10, t.PartQty);                            // only live picked cards: P1 OK + P2 HOLD? -> no: HOLD is live, PENDING live
+        Assert.Equal(30, t.PartQty);                            // cards still on the trip: OK + HOLD + PENDING (not rejected, not planned)
         // re-pick: hold card replaced by P6, P2 left the trip
         picks["77"] = new(P("RW-812.P1", "Accepted"), P("P6", "Accepted"), P("P3", "Rejected"), P("P4", "Accepted"));
         db.ChangeTracker.Clear();
