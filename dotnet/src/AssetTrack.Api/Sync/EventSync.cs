@@ -14,9 +14,9 @@ public record PushIn(List<EventIn> events);
 /// <summary>HHT event push (idempotent by event_id), same rules as sync.py. On .NET so far: PALLET_SCAN_YARD (pallet yard receiving
 /// against a return slip / other-plant challan / no document), DAMAGE_MARK, TAG_REPLACE_REQ, HEARTBEAT. One bad event never
 /// breaks the batch: it is REJECTED and the rest go on. Developed by RYZ Systems</summary>
-public class EventSync(AppDb db, Loading loading, Zones zones)
+public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock)
 {
-    static readonly string[] Later = ["PALLET_SCAN_DOCK", "PALLET_UNSCAN_DOCK", "PDI_MARK"];
+    static readonly string[] Later = ["PDI_MARK"];
     const int RetentionDays = 90;
 
     public async Task<object> Push(PushIn body, Principal p, HttpContext ctx)
@@ -110,6 +110,23 @@ public class EventSync(AppDb db, Loading loading, Zones zones)
                 if (plant != pal.LocationPlant && plant != pal.HomePlant) throw new ApiError(400, $"{pal.PalletNo} is not at {plant} - cannot mark damaged here");
                 PalletRules.Move(db, pal, "DAMAGED", "DAMAGE_MARK", p.User.UserId, e.device_id, e.event_id, plant, remarks: S(pl, "remarks"));
                 return ("APPLIED", pal.PalletNo);
+            }
+            case "PALLET_SCAN_DOCK" or "PALLET_UNSCAN_DOCK":
+            {
+                var k = await db.PickLists.FindAsync(S(pl, "picklist_no") ?? "");
+                if (k is null || k.PlantCode != plant) throw new ApiError(400, "Pick list not found for this plant");
+                var sc = S(pl, "scanned") ?? throw new ApiError(400, "Missing field 'scanned'");
+                if (k.LoadPoint == "YARD") p.RequireAny("EMPTY_RETURN", "DOCK_SCAN");          // empty return loaded at the Pallet Yard
+                else
+                {
+                    p.RequireAny("DOCK_SCAN", "PACK_DISPATCH");
+                    if (B(pl, "strict") && e.event_type == "PALLET_SCAN_DOCK" && k.DispatchType is "CUSTOMER" or "STOCK_TRANSFER" && S(pl, "pallet") is null
+                        && await zones.Card(sc) is null && await zones.IsPalletQr(sc))
+                        throw new ApiError(400, "Dispatch preparation: scan the pallet card - the pallet QR is scanned by Security at vehicle loading");
+                }
+                if (e.event_type == "PALLET_UNSCAN_DOCK") return ("APPLIED", await dock.Unscan(k, sc, plant, p.User.UserId, e.device_id, e.event_id));
+                var (msg, alerts) = await dock.Scan(k, sc, plant, S(pl, "pallet"), p.User.UserId, e.device_id, e.event_id);
+                return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg + (alerts.Count > 0 ? " | ⚠ " + string.Join(" | ", alerts) : ""));
             }
             case "PALLET_MOVE":
             {

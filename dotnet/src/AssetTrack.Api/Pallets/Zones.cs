@@ -74,6 +74,9 @@ public class Zones(AppDb db, Loading loading)
     }
     public async Task<bool> IsPalletQr(string scanned) => await loading.Resolve(scanned) != null || Loading.ParsePalletQr(scanned.Trim()) != null;
 
+    public static List<(string, string)>? RouteOf(string frm, string to) => Route(frm, to);
+    public Task<bool> ReturnedToProductionPublic(Pallet pal) => ReturnedToProduction(pal);
+
     static List<(string, string)>? Route(string frm, string to)
     {
         if (frm == to) return [];

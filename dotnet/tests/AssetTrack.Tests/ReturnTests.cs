@@ -205,4 +205,43 @@ public class ReturnTests : IDisposable
             Assert.Equal(("IN_WIP", "FGWH", "AAC", (string?)null), (pal.Status, pal.Zone, pal.LocationPlant, pal.CustomerCode));
         }
     }
+    [Fact]
+    public async Task Dock_scan_of_part_cards_and_pallets()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.PickLists.Add(new PickList { PicklistNo = "PL-1", PlantCode = "AAC", CustomerCode = "5501", DispatchType = "CUSTOMER", PartNo = "FG.1", PartQty = 20, Qty = 2, Status = "OPEN" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00030-0000030", HomePlant = "AAC", PalletType = "RW", Status = "AVAILABLE", LocationPlant = "AAC", Zone = "FGWH" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00031-0000031", HomePlant = "AAC", PalletType = "RW", Status = "AVAILABLE", LocationPlant = "AAC", Zone = "YARD" });
+            db.Lpns.Add(new Lpn { LpnNo = "L1", PlantCode = "AAC", PartNo = "FG.1", Qty = 10, PalletNo = "AIS-AAC-RW-00030-0000030" });
+            db.Lpns.Add(new Lpn { LpnNo = "L2", PlantCode = "AAC", PartNo = "FG.1", Qty = 10, PalletNo = "AIS-AAC-RW-00030-0000030" });
+            db.Lpns.Add(new Lpn { LpnNo = "L3", PlantCode = "AAC", PartNo = "FG.9", Qty = 5, PalletNo = "AIS-AAC-RW-00031-0000031" });
+            db.Lpns.Add(new Lpn { LpnNo = "L4", PlantCode = "AAC", PartNo = "FG.1", Qty = 5, PalletNo = "AIS-AAC-RW-00031-0000031" });
+            db.SaveChanges();
+        }
+        var r = await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new
+        {
+            events = new[]
+            {
+                Ev("d1", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "AIS-AAC-RW-00030-0000030" }),
+                Ev("d2", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L3" }),        // wrong part
+                Ev("d3", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L4" }),        // over the pick list balance
+                Ev("d4", "PALLET_UNSCAN_DOCK", new { picklist_no = "PL-1", scanned = "L2" }),
+                Ev("d5", "PALLET_SCAN_DOCK", new { picklist_no = "PL-1", scanned = "L4" }),        // balance freed; pallet in YARD -> missed move
+            },
+        }));
+        var res = r.GetProperty("results").EnumerateArray().ToDictionary(x => x.GetProperty("event_id").GetString()!, x => (x.GetProperty("status").GetString(), x.GetProperty("result").GetString()));
+        Assert.Equal(("APPLIED", "AIS-AAC-RW-00030-0000030: 2 LPN (L1, L2)"), res["d1"]);
+        Assert.Contains("is part FG.9", res["d2"].Item2);
+        Assert.Contains("exceeds pick list balance", res["d3"].Item2);
+        Assert.Equal(("APPLIED", "LPN L2 removed"), res["d4"]);
+        Assert.Equal("EXCEPTION", res["d5"].Item1); Assert.Contains("MOVE_YARD_PRODUCTION", res["d5"].Item2);
+        using var s2 = app.Services.CreateScope();
+        var db2 = s2.ServiceProvider.GetRequiredService<AppDb>();
+        Assert.Equal(("ALLOCATED", "PL-1", "LOADED"), (db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.Status, db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.PicklistNo, db2.Pallets.Find("AIS-AAC-RW-00031-0000031")!.LoadState));
+        Assert.Equal("RESERVED", db2.Lpns.Find("L2")!.Status);
+        Assert.Equal(2, db2.PickListLines.Count(x => x.PicklistNo == "PL-1"));
+    }
 }
