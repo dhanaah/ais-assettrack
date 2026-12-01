@@ -32,4 +32,24 @@ public static class Perms
         ["CADMIN"] = ("Central Admin", "ALL", All),
         ["MGMT"] = ("Management (view only)", "ALL", ["REPORTS_ALL"]),
     };
+
+    /// <summary>Permission groups shown on the Users page (PERM_GROUPS).</summary>
+    public static readonly Dictionary<string, string[]> Groups = new()
+    {
+        ["HHT - Security · Gate-In"] = ["IN_GATE_SCAN", "RETURN_SLIP_B"],
+        ["HHT - Yard-In (pallet QR)"] = ["YARD_SCAN", "YARD_IN_PLANT", "MOVE_TO_YARD", "RECONCILE_CLOSE", "DAMAGE_MARK", "TAG_REPLACE_REQUEST"],
+        ["HHT - Yard-Out (pallet QR)"] = ["MOVE_TO_PRODUCTION", "YARD_TO_PACKING", "EMPTY_RETURN"],
+        ["HHT - FGWH · Central FG (pallet card)"] = ["MOVE_TO_FGWH", "PLANT_RECEIPT", "MOVE_TO_DISPATCH", "MOVE_TO_PACKING", "MOVE_FG_TO_PRODUCTION"],
+        ["HHT - Main Dispatch (pallet card)"] = ["DOCK_SCAN", "PDI_CHECK"],
+        ["HHT - Packing · Dispatch (pallet card)"] = ["PACK_DISPATCH", "PACK_PDI", "PACK_RECEIPT"],
+        ["HHT - Security · Loading & Gate-Out"] = ["VEHICLE_LOAD", "OUT_GATE_SCAN"],
+        ["HHT - all internal moves (old, covers every move)"] = ["INTERNAL_MOVE"],
+        ["Web - documents"] = ["PICKLIST_CREATE", "CHALLAN_REQUEST", "LOGISTICS_APPROVE", "WMS_UPLOAD", "GCS_LINK_REQUEST", "GCS_LINK_APPROVE"],
+        ["Web - masters & admin"] = ["GLOBAL_MASTERS", "TRANSPORTER_MASTER", "BLANKET_MASTER", "TAG_SERIES", "DISCONTINUE_PALLET", "PLANT_USERS_ADMIN", "USER_ADMIN", "INTEGRATION_CONFIG"],
+        ["Web - reports"] = ["REPORTS_PLANT", "REPORTS_ALL", "AUDIT_LOG"],
+        ["Customer HHT (customer staff)"] = ["CUST_RECEIVE", "CUST_RETURN"],
+    };
+
+    public static readonly string[] LockedPlant = ["Name"];
+    public static readonly string[] LockedCustomer = ["Name", "Ctype", "Gstin", "Address", "City", "State", "Active"];
 }

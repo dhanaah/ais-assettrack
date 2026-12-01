@@ -25,11 +25,7 @@ public static class CoreEndpoints
             var p = await auth.Current(ctx);
             var q = db.Plants.AsQueryable();
             if (p.Plant != null) q = q.Where(x => x.Code == p.Plant);
-            return Results.Ok(await q.OrderBy(x => x.Code).Select(x => new
-            {
-                code = x.Code, name = x.Name, city = x.City, state = x.State, gstin = x.Gstin, address = x.Address,
-                active = x.Active != false, from_bench = x.FromBench == true, holding_days_default = x.HoldingDaysDefault
-            }).ToListAsync());
+            return Results.Ok((await q.OrderBy(x => x.Code).ToListAsync()).Select(Row.Of));
         });
     }
 }

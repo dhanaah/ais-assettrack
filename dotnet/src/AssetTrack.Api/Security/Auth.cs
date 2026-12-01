@@ -26,6 +26,7 @@ public class Principal(User user, HashSet<string> perms)
     public HashSet<string> Perms { get; } = perms;
     public string? Plant { get; set; } = user.PlantCode;
     public bool Has(string p) => Perms.Contains(p);
+    public string? ScopePlant(string? requested) => Plant ?? requested;
     public void Require(string p) { if (!Perms.Contains(p)) throw new ApiError(403, $"Permission {p} required"); }
     public void RequirePlant(string? plant) { if (Plant != null && plant != Plant) throw new ApiError(403, "Plant restriction: not your plant"); }
 }
@@ -137,11 +138,14 @@ public class AuthService(AppDb db, ServerOptions opt)
         return p;
     }
 
-    public void Audit(Principal? p, string action, string? entity = null, string? entityId = null, HttpContext? ctx = null, string? plant = null) =>
+    public void Audit(Principal? p, string action, string? entity = null, string? entityId = null, HttpContext? ctx = null, string? plant = null,
+                      object? oldValue = null, object? newValue = null) =>
         db.AuditLog.Add(new AuditLog
         {
             UserId = p?.User.UserId, PlantCode = plant ?? p?.Plant, Action = action, Entity = entity, EntityId = entityId,
-            Ip = ctx?.Connection.RemoteIpAddress?.ToString()
+            Ip = ctx?.Connection.RemoteIpAddress?.ToString(),
+            OldValue = oldValue is null ? null : System.Text.Json.JsonSerializer.Serialize(oldValue),
+            NewValue = newValue is null ? null : System.Text.Json.JsonSerializer.Serialize(newValue)
         });
 
     public static bool ClientOk(string? v, string min) => Ver(v).CompareTo(Ver(min)) >= 0;

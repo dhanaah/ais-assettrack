@@ -2,6 +2,9 @@
 // during the parallel run. Developed by RYZ Systems
 namespace AssetTrack.Api.Data;
 
+/// <summary>Never sent to the browser / HHT (as SECRET_COLS in the Python server).</summary>
+[AttributeUsage(AttributeTargets.Property)] public sealed class SecretAttribute : Attribute;
+
 public class Plant
 {
     public string Code { get; set; } = "";
@@ -10,9 +13,35 @@ public class Plant
     public string? State { get; set; }
     public string? Gstin { get; set; }
     public string? Address { get; set; }
-    public bool? Active { get; set; }
-    public bool? FromBench { get; set; }
+    public string? PalletPrefix { get; set; }
+    public int? TagFrom { get; set; }
+    public int? TagTo { get; set; }
+    public string ChallanSource { get; set; } = "APP";
+    public string? AppChallanSeries { get; set; }
+    public bool AcceptOtherPlantDefault { get; set; } = true;
+    public string? EbsOrgId { get; set; }
+    public string? GcsPlantName { get; set; }
+    public string? GcsEndpoint { get; set; }
     public int HoldingDaysDefault { get; set; } = 30;
+    public int? WmsStaleHours { get; set; } = 4;
+    public string? PdiSubinv { get; set; }
+    public string? RejectSubinv { get; set; }
+    public string? GcsPrinter { get; set; }
+    public string? GcsPrintMode { get; set; } = "OFF";
+    public int? GcsCopies { get; set; } = 1;
+    public int? GcsFontPct { get; set; }
+    public string? PalletHsn { get; set; }
+    public int? ChallanCopies { get; set; }
+    public bool? GcsEnabled { get; set; }
+    public string? GcsFolder { get; set; }
+    public string? GcsDoneFolder { get; set; }
+    public string? GcsHost { get; set; }
+    public int? GcsPort { get; set; }
+    public string? GcsUser { get; set; }
+    [Secret] public string? GcsPassword { get; set; }
+    public bool Active { get; set; } = true;
+    public string? Notes { get; set; }
+    public bool? FromBench { get; set; }
 }
 
 public class Role
@@ -37,10 +66,10 @@ public class User
     public string? PlantCode { get; set; }                  // null = all plants (central)
     public string? CustomerCode { get; set; }
     public string? ExtraPlants { get; set; }
-    public string PasswordHash { get; set; } = "";
+    [Secret] public string PasswordHash { get; set; } = "";
     public string? Email { get; set; }
     public string? Mobile { get; set; }
-    public string? SupervisorPinHash { get; set; }
+    [Secret] public string? SupervisorPinHash { get; set; }
     public bool SupervisorAllowed { get; set; }
     public string? PermsOverride { get; set; }
     public string? DeviceId { get; set; }
@@ -66,14 +95,26 @@ public class Customer
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Ctype { get; set; }
+    public string? ShipTo { get; set; }
     public string? City { get; set; }
     public string? State { get; set; }
     public string? Gstin { get; set; }
     public string PlantCode { get; set; } = "";
-    public string? BenchCode { get; set; }
-    public bool? FromBench { get; set; }
+    public string? EmailTo { get; set; }
+    public string? EmailCc { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactMobile { get; set; }
+    public int? HoldingLimitDays { get; set; }
+    public int? ReminderEveryDays { get; set; }
+    public int? EscalationDays { get; set; }
     public bool Chargeable { get; set; } = true;
     public string ReturnMode { get; set; } = "B";
+    public string? ChallanSourceOverride { get; set; }
+    [Secret] public string? ApiKeyHash { get; set; }
+    public string? ApiKeyPrefix { get; set; }
+    public string? Address { get; set; }
+    public string? BenchCode { get; set; }
+    public bool? FromBench { get; set; }
     public bool Active { get; set; } = true;
     public string? Notes { get; set; }
 }

@@ -19,6 +19,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Plant>().ToTable("plants").HasKey(x => x.Code);
+        b.Entity<Plant>().Property(x => x.Code).HasMaxLength(10);
         b.Entity<Role>().ToTable("roles").HasKey(x => x.Code);
         b.Entity<RolePermission>().ToTable("role_permissions").HasKey(x => new { x.RoleCode, x.Perm });
         b.Entity<Role>().HasMany(x => x.Permissions).WithOne().HasForeignKey(x => x.RoleCode);
