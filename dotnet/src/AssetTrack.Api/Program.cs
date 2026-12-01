@@ -23,6 +23,7 @@ opt.JwtSecret = Program.LoadSecret(opt.JwtSecret, cfg["AssetTrack:SecretFile"] ?
 builder.Services.AddSingleton(opt);
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AssetTrack.Api.Gcs.GcsApply>();
+builder.Services.AddScoped<AssetTrack.Api.Gcs.PdiMatch>();
 builder.Services.AddScoped<AssetTrack.Api.Gcs.GcsInbox>();
 builder.Services.AddScoped<AssetTrack.Api.Gcs.IGcsSource, AssetTrack.Api.Gcs.FtpSource>();
 builder.Services.AddHostedService<AssetTrack.Api.Gcs.GcsScheduler>();
@@ -50,11 +51,12 @@ MasterEndpoints.Map(app);
 PalletEndpoints.Map(app);
 GcsEndpoints.Map(app);
 BenchEndpoints.Map(app);
+PdiEndpoints.Map(app);
 app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.6";
+    public const string Version = "2.0.0-alpha.7";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>

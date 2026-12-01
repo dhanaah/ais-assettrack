@@ -329,3 +329,19 @@ public class BenchTripCard
     public string? Checks { get; set; }
     public string? Segment { get; set; }
 }
+
+/// <summary>Supervisor asks to join a GCS (without part-card proof) with a Bench trip; an admin approves.</summary>
+public class GcsLinkRequest
+{
+    public int Id { get; set; }
+    public string GcsPicklist { get; set; } = "";
+    public string TripNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string? Reason { get; set; }
+    public string Status { get; set; } = "PENDING";
+    public string? RequestedBy { get; set; }
+    public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
+    public string? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+}

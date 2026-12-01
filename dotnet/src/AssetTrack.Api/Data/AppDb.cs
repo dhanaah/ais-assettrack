@@ -24,6 +24,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<PickListItem> PickListItems => Set<PickListItem>();
     public DbSet<GcsLpn> GcsLpns => Set<GcsLpn>();
     public DbSet<BenchTripCard> BenchTripCards => Set<BenchTripCard>();
+    public DbSet<GcsLinkRequest> GcsLinkRequests => Set<GcsLinkRequest>();
 
     /// <summary>next_seq(): numbers are never given twice - UPDATE first takes the row lock (works on SQL Server 2008 R2 and SQLite).</summary>
     public async Task<int> NextSeq(string key)
@@ -71,6 +72,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<GcsLpn>().HasIndex(x => x.PicklistNo);
         b.Entity<BenchTripCard>().ToTable("bench_trip_cards").HasKey(x => x.Id);
         b.Entity<BenchTripCard>().HasIndex(x => x.TripNo);
+        b.Entity<GcsLinkRequest>().ToTable("gcs_link_requests").HasKey(x => x.Id);
 
         foreach (var e in b.Model.GetEntityTypes())          // PascalCase property -> snake_case column (Python names)
             foreach (var p in e.GetProperties())

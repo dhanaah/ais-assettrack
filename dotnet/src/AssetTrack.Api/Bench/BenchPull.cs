@@ -21,7 +21,7 @@ public class BenchState
 /// <summary>Reads the Bench: one AssetTrack trip DB-&lt;plant&gt;-&lt;id&gt; per Bench pick list, its PDI check sheet (cards with
 /// Accepted / Hold / Pending / Rejected / planned / re-picked away) kept equal to the Bench. Same rules as bench.py.
 /// Developed by RYZ Systems</summary>
-public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, ILogger<BenchPull> log)
+public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, ILogger<BenchPull> log, IServiceProvider sp)
 {
     public static readonly BenchState State = new();
     public static readonly string[] BenchSources = ["DISPATCH_BENCH", "HMIL_BENCH"];
@@ -136,7 +136,7 @@ public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, I
             src = api; source = "API (SQL failed)";
             disp = (await src.Fetch("/api/dispatches/recent?limit=300"))["dispatches"] as JsonArray ?? [];
         }
-        int created = 0, updated = 0, nLpn = 0, noPlant = 0; var perPlant = new Dictionary<string, int>();
+        int created = 0, updated = 0, nLpn = 0, noPlant = 0; var perPlant = new Dictionary<string, int>(); var changedPlants = new HashSet<string>();
         foreach (var d in disp.OfType<JsonObject>())
         {
             var did = (d["id"] ?? d["dispatch_id"])?.ToString();
@@ -164,7 +164,7 @@ public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, I
                 var (lpn, pref) = GcsReader.LpnParts(raw);
                 var c = (JsonObject)pr.DeepClone(); c["_pref"] = pref ?? pr["_pref"]?.ToString(); lp[lpn] = c;
             }
-            if (pk != null && pk.Status != "OPEN") { await SyncTripCards(no, lp); continue; }
+            if (pk != null && pk.Status != "OPEN") { if (await SyncTripCards(no, lp)) changedPlants.Add(plant); continue; }
             if (pk is null)
             {
                 pk = new PickList { PicklistNo = no, PlantCode = plant, CustomerCode = CustomerFor(cfg, (d["customer_code"] ?? d["customer"] ?? d["plant"])?.ToString()?.Trim() ?? ""),
@@ -186,10 +186,12 @@ public class BenchPull(AppDb db, IHttpClientFactory http, IConfiguration conf, I
             pk.PartQty = live.Sum(x => (int)(double.TryParse(x.Value["qty"]?.ToString(), out var q) ? q : 0));
             pk.Qty = Math.Max(pk.Qty, 1);
             pk.UpdatedAt = DateTime.UtcNow;
-            await SyncTripCards(no, lp);
+            if (await SyncTripCards(no, lp) || created > 0) changedPlants.Add(plant);
             await db.SaveChangesAsync();
         }
         await db.SaveChangesAsync();
+        if (changedPlants.Count > 0)                 // a new / changed trip may now prove an open GCS (link from both sides)
+        { await sp.GetRequiredService<AssetTrack.Api.Gcs.PdiMatch>().RelinkOpen(changedPlants); await db.SaveChangesAsync(); }
         var err = string.Join(" · ", new[] { note, noPlant > 0 ? $"{noPlant} dispatch(es) without a known AIS plant - set the plant map or default plant" : null }.Where(x => x != null));
         State.last_ok = DateTime.UtcNow; State.last_error = err.Length > 0 ? err : null; State.created = created; State.updated = updated;
         State.lpns = nLpn; State.plants = perPlant; State.no_plant = noPlant; State.source = source;

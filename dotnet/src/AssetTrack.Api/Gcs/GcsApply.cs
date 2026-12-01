@@ -7,7 +7,7 @@ namespace AssetTrack.Api.Gcs;
 
 /// <summary>apply_gcs(): one GCS -> its loading sheet (GCS-&lt;plant&gt;-&lt;no&gt;) with invoice lines and expected part cards.
 /// Same rules as gcs.py. Bench trip linking and part-card reservation come in the next .NET step. Developed by RYZ Systems</summary>
-public class GcsApply(AppDb db, ILogger<GcsApply> log)
+public class GcsApply(AppDb db, ILogger<GcsApply> log, PdiMatch match)
 {
     static readonly HashSet<string> Stop = ["PVT", "PRIVATE", "LTD", "LIMITED", "INDIA", "THE", "CO", "AND", "&", "OF", "INC", "LLP", "P", "M", "S",
         "ENTERPRISES", "ENTERPRISE", "TRANSPORT", "TRANSPORTS", "LOGISTICS", "CARRIERS", "ROADWAYS", "ROADLINES", "TRAVELS", "MOVERS"];
@@ -127,7 +127,8 @@ public class GcsApply(AppDb db, ILogger<GcsApply> log)
         else
         {
             if (pk.Status == "CANCELLED" && !cancelled && (pk.Remarks ?? "").StartsWith("GCS CANCELLED in ERP")) { pk.Status = "OPEN"; pk.Remarks = null; }
-            if (pk.Status != "OPEN") return ("skipped", pk);            // already loaded / dispatched: frozen
+            var tr = pk.Status == "LINKED" && pk.LinkedPicklist != null ? await db.PickLists.FindAsync(pk.LinkedPicklist) : null;
+            if (pk.Status != "OPEN" && tr is not { Status: "OPEN" }) return ("skipped", pk);   // loaded / dispatched: frozen
             what = "updated";
         }
         if (cancelled)
@@ -204,6 +205,16 @@ public class GcsApply(AppDb db, ILogger<GcsApply> log)
         else pk.Qty = Int(G(f, "pallets")) ?? pk.Qty;
         if (sourceFile != null) pk.Remarks = $"GCS from {sourceFile}";
         pk.UpdatedAt = DateTime.UtcNow;
+        try
+        {
+            await db.SaveChangesAsync();
+            if (pk.Status == "LINKED" && pk.LinkedPicklist != null)
+            {
+                if (await db.PickLists.FindAsync(pk.LinkedPicklist) is { Status: "OPEN" } tr) await match.CopyGcsToTrip(pk, tr, replace: true);
+            }
+            else await match.Link(pk);
+        }
+        catch (Exception e) { log.LogWarning("bench link {P}: {E}", pk.PicklistNo, e.Message); }      // never stops reading the GCS file
         return (what, pk);
     }
 }
