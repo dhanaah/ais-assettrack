@@ -215,7 +215,7 @@ public class MasterIo(AppDb db, AuthService auth)
                     if (rec.GetValueOrDefault(f) is string pc && await db.Plants.FindAsync(pc) is null && !(kind == "plants")) throw new InvalidOperationException($"plant {pc} not in the Plant master");
                 object? obj = kind switch
                 {
-                    "plants" => await db.Plants.FindAsync((string)rec["code"]!),
+                    "plants" => (object?)await db.Plants.FindAsync((string)rec["code"]!),
                     "customers" => await db.Customers.FirstOrDefaultAsync(c => c.Code == (string)rec["code"]! && c.PlantCode == (string)rec["plant_code"]!),
                     "transporters" => await db.Transporters.FindAsync((string)rec["code"]!),
                     "pallet-types" => await db.PalletTypes.FindAsync((string)rec["code"]!),
@@ -270,9 +270,9 @@ public class MasterIo(AppDb db, AuthService auth)
         Allow(p, kind); var sp = SpecOf(kind);
         object? obj = kind switch
         {
-            "customers" => int.TryParse(key, out var id) ? await db.Customers.FindAsync(id)
+            "customers" => int.TryParse(key, out var id) ? (object?)await db.Customers.FindAsync(id)
                 : await db.Customers.FirstOrDefaultAsync(c => c.Code == key.ToUpperInvariant() && c.PlantCode == (plant ?? p.Plant ?? "").ToUpperInvariant()),
-            "plants" => await db.Plants.FindAsync(key.ToUpperInvariant()), "transporters" => await db.Transporters.FindAsync(key.ToUpperInvariant()),
+            "plants" => (object?)await db.Plants.FindAsync(key.ToUpperInvariant()), "transporters" => await db.Transporters.FindAsync(key.ToUpperInvariant()),
             "pallet-types" => await db.PalletTypes.FindAsync(key.ToUpperInvariant()), _ => await db.Pallets.FindAsync(key),
         } ?? throw new ApiError(404, "Not found");
         if (kind is "plants" or "customers" && Get(obj, "from_bench") is true) throw new ApiError(409, "Maintained in the Dispatch Planning Bench - remove / retire it there");
