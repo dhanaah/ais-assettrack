@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>AIS AssetTrack .NET - console samples</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="ais-mark.png"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--fg:#0f172a;--mute:#64748b;--glass:rgba(255,255,255,.62);--edge:rgba(255,255,255,.75);--line:rgba(15,23,42,.08);
  --navy:#1e3a8a;--red:#dc2626;--good:#1baf7a;--bad:#e34948;--warn:#eda100;--blue:#2a78d6;--violet:#6250d6;
@@ -13,6 +13,7 @@ body{margin:0;font:14px Inter,"Segoe UI",system-ui,sans-serif;color:var(--fg);mi
 [data-theme=dark] body,body[data-theme=dark]{background-image:radial-gradient(1000px 600px at -10% -10%,rgba(79,70,229,.35) 0%,transparent 60%),radial-gradient(800px 500px at 110% 0%,rgba(6,182,212,.22) 0%,transparent 55%),radial-gradient(900px 600px at 50% 120%,rgba(219,39,119,.2) 0%,transparent 55%)}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:10px 22px;color:#fff;
  background:linear-gradient(90deg,rgba(30,58,138,.94),rgba(220,38,38,.88));backdrop-filter:blur(14px);box-shadow:0 6px 24px rgba(79,70,229,.25)}
+.brand{background:#fff;border-radius:10px;padding:4px 8px;display:flex;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.18)}.brand img{height:30px;display:block}
 .logo{font:800 22px Outfit,Inter,"Segoe UI",sans-serif;letter-spacing:.3px}.logo b{color:#fecaca}
 .hsub{opacity:.85;font-size:12.5px}.sp{flex:1}
 .search{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:6px 12px;width:380px;font-size:13px;opacity:.95;white-space:nowrap}
@@ -68,7 +69,7 @@ button.p{background:linear-gradient(90deg,var(--navy),var(--red));color:#fff;bor
 </style></head>
 <body>
 <header>
-  <div class="logo">Asset<b>Track</b></div><div class="hsub">AAC Chennai · Central Admin</div>
+  <span class="brand"><img src="ais-mark.png" alt="AIS"></span><div class="logo">Asset<b>Track</b></div><div class="hsub">AAC Chennai · Central Admin</div>
   <div class="search">🔍 Search pallets, GCS, vehicles, users… <span class="kbd">Ctrl K</span></div>
   <div class="sp"></div>
   <span class="pill live"><span class="dot"></span>Live</span><span class="pill">☀ / ☾</span><span class="pill">v2.0 · .NET 10</span><span class="pill">DT ▾</span>
