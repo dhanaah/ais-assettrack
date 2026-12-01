@@ -89,7 +89,8 @@ public class GcsInboxTests : IDisposable
         {
             while (!cts.IsCancellationRequested)
             {
-                using var cl = await l.AcceptTcpClientAsync(cts.Token);
+                var acc = await l.AcceptTcpClientAsync(cts.Token);
+                _ = Task.Run(async () => { using var cl = acc;
                 var st = cl.GetStream(); var rd = new StreamReader(st); var wr = new StreamWriter(st) { AutoFlush = true, NewLine = "\r\n" };
                 await wr.WriteLineAsync("220 vsFTPd");
                 string? line;
@@ -103,6 +104,7 @@ public class GcsInboxTests : IDisposable
                     else if (line.StartsWith("PWD")) await wr.WriteLineAsync("257 \"/\"");
                     else await wr.WriteLineAsync("200 OK");
                 }
+                });
             }
         });
         return (((IPEndPoint)l.LocalEndpoint).Port, cts);

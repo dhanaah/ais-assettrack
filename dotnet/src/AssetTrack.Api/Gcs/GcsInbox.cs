@@ -59,7 +59,13 @@ public class FtpSource(ILogger<FtpSource> log) : IGcsSource
         var c = new AsyncFtpClient(cfg.Host, user, cfg.Password ?? "", cfg.Port);
         c.Config.ConnectTimeout = 20000; c.Config.ReadTimeout = 20000; c.Config.DataConnectionConnectTimeout = 20000;
         if (cfg.Tls) { c.Config.EncryptionMode = FtpEncryptionMode.Explicit; c.ValidateCertificate += (_, e) => e.Accept = true; }
-        try { await c.Connect(); }
+        await Map(cfg, user, async () => { try { await c.Connect(); } catch { c.Dispose(); throw; } });
+        return c;
+    }
+
+    static async Task Map(GcsCfg cfg, string user, Func<Task> connect)
+    {
+        try { await connect(); }
         catch (FtpSecurityNotAvailableException e)
         { throw new InvalidOperationException($"FTP server {cfg.Host} does not accept FTPS (it answered '{Trim(e.InnerException?.Message ?? e.Message)}') - untick FTPS (TLS), Save and read again"); }
         catch (FtpAuthenticationException e) when (cfg.Tls && !e.Message.Contains("Login", StringComparison.OrdinalIgnoreCase) || cfg.Tls && e.CompletionCode == "530" && e.Message.Contains("USER and PASS"))
@@ -68,7 +74,6 @@ public class FtpSource(ILogger<FtpSource> log) : IGcsSource
         { throw new InvalidOperationException($"FTP login refused for user '{user}' on {cfg.Host} ('{Trim(e.Message)}') - check user and password (retype the password and Save)"); }
         catch (FtpCommandException e) when (cfg.Tls)
         { throw new InvalidOperationException($"FTP server {cfg.Host} does not accept FTPS (it answered '{Trim(e.Message)}') - untick FTPS (TLS), Save and read again"); }
-        return c;
     }
     static string Trim(string s) => s.Length > 60 ? s[..60] : s;
 
