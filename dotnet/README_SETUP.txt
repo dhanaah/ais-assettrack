@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.22 (customer reminder and escalation mails, daily run, mail log)
+Version 2.0.0-alpha.23 (master data Excel template / download / upload / delete, table download as Excel / PDF)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:

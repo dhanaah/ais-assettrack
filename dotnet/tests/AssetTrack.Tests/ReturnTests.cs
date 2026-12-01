@@ -416,4 +416,44 @@ public class ReturnTests : IDisposable
         var body = await (await Send(HttpMethod.Get, $"/api/v1/reminders/log/{lg[0].GetProperty("id").GetInt32()}", hht: false)).Content.ReadAsStringAsync();
         Assert.Contains("Dear Kia", body);
     }
+    async Task<JsonElement> UploadCsv(string url, string csv)
+    {
+        var form = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csv)), "file", "m.csv" } };
+        var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
+        req.Headers.Authorization = new("Bearer", tok);
+        return await J(await c.SendAsync(req));
+    }
+
+    [Fact]
+    public async Task Master_excel_and_table_downloads()
+    {
+        await Admin();
+        foreach (var k in new[] { "plants", "customers", "transporters", "pallet-types", "pallets" })
+        {
+            var t = await Send(HttpMethod.Get, $"/api/v1/masters/{k}/template.xlsx", hht: false);
+            Assert.Equal(HttpStatusCode.OK, t.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"/api/v1/masters/{k}/data.xlsx", hht: false)).StatusCode);
+        }
+        var up = await UploadCsv("/api/v1/masters/pallet-types/upload",
+            "Code *,Description,HSN,Value per Pallet (Rs),Weight (kg),Active (Y/N)\r\nSAMPLE-F,x,,,,Y\r\nrw,Steel rack,7326,8500,140,Y\r\nBX,Box,7326,abc,,Y\r\n");
+        Assert.Equal((1, 0, 1), (up.GetProperty("inserted").GetInt32(), up.GetProperty("updated").GetInt32(), up.GetProperty("skipped").GetInt32()));
+        Assert.Contains("row 4: Value per Pallet (Rs): 'abc' is not a number", up.GetProperty("errors")[0].GetString());
+        var up2 = await UploadCsv("/api/v1/masters/pallets/upload", "Pallet No (QR id),Home Plant,Pallet Type,Purchase Date (dd-mmm-yy)\r\nAIS-AAC-RW-00091-0000091,aac,RW,05-Oct-26\r\nAIS-XXX-RW-1,XXX,RW,\r\n");
+        Assert.Equal(1, up2.GetProperty("inserted").GetInt32());
+        Assert.Contains("plant XXX not in the Plant master", up2.GetProperty("errors")[0].GetString());
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var pt = db.PalletTypes.Find("RW")!; Assert.Equal((8500.0, "Steel rack"), (pt.Value!.Value, pt.Description));
+            var pa = db.Pallets.Find("AIS-AAC-RW-00091-0000091")!; Assert.Equal(("AAC", "AVAILABLE", new DateTime(2026, 10, 5)), (pa.HomePlant, pa.Status, pa.PurchaseDate!.Value));
+        }
+        Assert.Contains("set INACTIVE", (await J(await Send(HttpMethod.Delete, "/api/v1/masters/pallet-types/RW", hht: false))).GetProperty("message").GetString());
+        Assert.Equal("deleted", (await J(await Send(HttpMethod.Delete, "/api/v1/masters/pallets/AIS-AAC-RW-00091-0000091", hht: false))).GetProperty("result").GetString());
+        var tbl = new { title = "Pallets on hand", columns = new[] { "Pallet", "Qty", "Date", "Code" }, rows = new object?[][] { ["P1", 3, "2026-12-01T10:30:00", "007"], ["P2", null, "2026-11-30", "A1"] } };
+        var x = await Send(HttpMethod.Post, "/api/v1/export/xlsx", tbl, hht: false);
+        Assert.Equal(HttpStatusCode.OK, x.StatusCode);
+        var pdf = await (await Send(HttpMethod.Post, "/api/v1/export/pdf", tbl, hht: false)).Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+        Directory.CreateDirectory("pdf-out"); File.WriteAllBytes("pdf-out/table_export_sample.pdf", pdf);
+    }
 }
