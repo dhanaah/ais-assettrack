@@ -68,6 +68,26 @@ public static class LoadingEndpoints
             return Results.File(data, "application/pdf", name, enableRangeProcessing: false);
         });
 
+        g.MapGet("/picklists/{no}/challan.pdf", async (string no, int? copies, HttpContext ctx, AppDb db, AuthService auth, AssetTrack.Api.Documents.ChallanPdf pdf) =>
+        {
+            var p = await auth.Current(ctx);
+            var k = await db.PickLists.FindAsync(no) ?? throw new ApiError(404, "Not found");
+            p.RequirePlant(k.PlantCode);
+            var data = await pdf.Build(k, p.User, copies);
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.File(data, "application/pdf", k.ChallanNo is null ? $"Challan_{no}_PREVIEW.pdf" : $"Challan_{k.ChallanNo.Replace("/", "-")}.pdf", enableRangeProcessing: false);
+        });
+
+        g.MapGet("/picklists/{no}/pdi-sheet.pdf", async (string no, HttpContext ctx, AppDb db, AuthService auth, AssetTrack.Api.Documents.PdiSheetPdf pdf) =>
+        {
+            var p = await auth.Current(ctx);
+            var k = await db.PickLists.FindAsync(no) ?? throw new ApiError(404, "Not found");
+            p.RequirePlant(k.PlantCode);
+            var data = await pdf.Build(k);
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.File(data, "application/pdf", $"PDI_sheet_{no}.pdf", enableRangeProcessing: false);
+        });
+
         g.MapPost("/picklists/{no}/confirm", async (string no, HttpContext ctx, AppDb db, AuthService auth, Loading ld) =>
         {
             var p = await auth.Current(ctx); p.RequireHht();

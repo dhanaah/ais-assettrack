@@ -112,6 +112,14 @@ public class LoadingTests : IDisposable
         var bytes = await pdf.Content.ReadAsByteArrayAsync();
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
         Directory.CreateDirectory("pdf-out"); File.WriteAllBytes("pdf-out/gate_pass_sample.pdf", bytes);
+        foreach (var (route, file) in new[] { ("challan.pdf", "challan_sample.pdf"), ("pdi-sheet.pdf", "pdi_sheet_sample.pdf") })
+        {
+            var d = await Send(HttpMethod.Get, $"/api/v1/picklists/{no}/{route}", hht: false);
+            Assert.Equal("application/pdf", d.Content.Headers.ContentType!.MediaType);
+            var b = await d.Content.ReadAsByteArrayAsync();
+            Assert.StartsWith("%PDF", Encoding.ASCII.GetString(b, 0, 4));
+            File.WriteAllBytes("pdf-out/" + file, b);
+        }
 
         // OUT gate: GCS QR refused, challan accepted once, pallets go AT_CUSTOMER
         Assert.Contains("scan the CHALLAN QR, not the GCS", (await J(await Send(HttpMethod.Post, "/api/v1/gate-out/scan", new { scanned = r2.GetProperty("gcs_qr").GetString() }))).GetProperty("detail").GetString());
