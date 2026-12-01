@@ -151,3 +151,82 @@ public class AuditLog
     public string? NewValue { get; set; }
     public string? Ip { get; set; }
 }
+
+public class Transporter
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Gstin { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactMobile { get; set; }
+    public string? Email { get; set; }
+    public string? PlantCodes { get; set; }
+    public string? Vehicles { get; set; }
+    public bool Active { get; set; } = true;
+    public string? Notes { get; set; }
+}
+
+public class PalletType
+{
+    public string Code { get; set; } = "";
+    public string? Description { get; set; }
+    public string? Hsn { get; set; }
+    public double? Value { get; set; }
+    public int? LengthMm { get; set; }
+    public int? WidthMm { get; set; }
+    public int? HeightMm { get; set; }
+    public double? WeightKg { get; set; }
+    public string? Colour { get; set; }
+    public string? Material { get; set; }
+    public bool Active { get; set; } = true;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public string? Notes { get; set; }
+}
+
+public class Pallet
+{
+    public string PalletNo { get; set; } = "";
+    public string HomePlant { get; set; } = "";
+    public string? PalletType { get; set; }
+    public string? Size { get; set; }
+    public decimal? TareKg { get; set; }
+    public string? CurrentTag { get; set; }
+    public string Status { get; set; } = "AVAILABLE";
+    public string? LocationPlant { get; set; }
+    public string? CustomerCode { get; set; }
+    public DateTime? DispatchDate { get; set; }
+    public string? ChallanRef { get; set; }
+    public string? PicklistNo { get; set; }
+    public string? LoadState { get; set; } = "EMPTY";
+    public string? LoadRef { get; set; }
+    public DateTime? LoadChangedAt { get; set; }
+    public string? Zone { get; set; } = "YARD";
+    public DateTime? ZoneAt { get; set; }
+    public DateTime? PurchaseDate { get; set; }
+    public DateTime? DiscontinuedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public string? Notes { get; set; }
+}
+
+public class PalletHistory
+{
+    public int Id { get; set; }
+    public string PalletNo { get; set; } = "";
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string EventType { get; set; } = "";
+    public string? FromStatus { get; set; }
+    public string? ToStatus { get; set; }
+    public string? PlantCode { get; set; }
+    public string? CustomerCode { get; set; }
+    public string? RefDoc { get; set; }
+    public string? UserId { get; set; }
+    public string? DeviceId { get; set; }
+    public string? EventId { get; set; }
+    public string? Remarks { get; set; }
+}
+
+public class Sequence
+{
+    public string Key { get; set; } = "";
+    public int Value { get; set; }
+}

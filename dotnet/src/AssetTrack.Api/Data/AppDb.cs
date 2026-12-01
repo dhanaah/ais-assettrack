@@ -15,6 +15,24 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
+    public DbSet<Transporter> Transporters => Set<Transporter>();
+    public DbSet<PalletType> PalletTypes => Set<PalletType>();
+    public DbSet<Pallet> Pallets => Set<Pallet>();
+    public DbSet<PalletHistory> PalletHistory => Set<PalletHistory>();
+    public DbSet<Sequence> Sequences => Set<Sequence>();
+
+    /// <summary>next_seq(): numbers are never given twice - UPDATE first takes the row lock (works on SQL Server 2008 R2 and SQLite).</summary>
+    public async Task<int> NextSeq(string key)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            var n = await Database.ExecuteSqlInterpolatedAsync($"UPDATE sequences SET value = value + 1 WHERE [key] = {key}");
+            if (n == 1) return await Sequences.Where(x => x.Key == key).Select(x => x.Value).FirstAsync();
+            try { await Database.ExecuteSqlInterpolatedAsync($"INSERT INTO sequences ([key], value) VALUES ({key}, 1)"); return 1; }
+            catch (DbUpdateException) { } catch (Exception e) when (e.GetType().Name.Contains("Sql")) { }
+        }
+        throw new InvalidOperationException("Could not get the next number for " + key);
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -33,6 +51,14 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Device>().ToTable("devices").HasKey(x => x.DeviceId);
         b.Entity<Setting>().ToTable("settings").HasKey(x => x.Key);
         b.Entity<AuditLog>().ToTable("audit_log").HasKey(x => x.Id);
+        b.Entity<Transporter>().ToTable("transporters").HasKey(x => x.Code);
+        b.Entity<PalletType>().ToTable("pallet_types").HasKey(x => x.Code);
+        b.Entity<Pallet>().ToTable("pallets").HasKey(x => x.PalletNo);
+        b.Entity<Pallet>().Property(x => x.TareKg).HasPrecision(8, 2);
+        b.Entity<Pallet>().HasIndex(x => x.CurrentTag);
+        b.Entity<PalletHistory>().ToTable("pallet_history").HasKey(x => x.Id);
+        b.Entity<PalletHistory>().HasIndex(x => x.PalletNo);
+        b.Entity<Sequence>().ToTable("sequences").HasKey(x => x.Key);
 
         foreach (var e in b.Model.GetEntityTypes())          // PascalCase property -> snake_case column (Python names)
             foreach (var p in e.GetProperties())
