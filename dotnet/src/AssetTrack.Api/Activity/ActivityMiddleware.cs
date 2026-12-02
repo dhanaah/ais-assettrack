@@ -109,6 +109,7 @@ public class ActivityMiddleware(RequestDelegate next, IServiceScopeFactory scope
                 using var s = scopes.CreateScope(); var db = s.ServiceProvider.GetRequiredService<AppDb>();
                 string? plant = null;
                 if (user != null && !user.StartsWith("EXT:")) plant = await db.Users.Where(u => u.UserId == user).Select(u => u.PlantCode).FirstOrDefaultAsync();
+                if (plant is null && ctx.Request.Headers["x-plant"].ToString() is { Length: > 0 and <= 10 } xp) plant = xp.ToUpperInvariant();   // central user working for a plant
                 string? Cut(string? v, int n) => v is null ? null : v.Length > n ? v[..n] : v;
                 db.ActivityLogs.Add(new ActivityLog
                 {
