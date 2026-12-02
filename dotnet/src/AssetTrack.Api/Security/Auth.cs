@@ -144,7 +144,15 @@ public class AuthService(AppDb db, ServerOptions opt)
         string.Equals(r.Headers["x-device"], "HHT", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(r.Headers["x-device-id"]);
 
     // loopback = on the server PC itself (also through IIS on the same server); no address = in-process test host only
-    public static bool IsLocal(HttpContext ctx) => ctx.Connection.RemoteIpAddress is not { } ip || IPAddress.IsLoopback(ip);
+    // also the server's own address (e.g. http://aischnawip2:8101 opened on the server) and IPv4 written as IPv6 (::ffff:127.0.0.1)
+    public static bool IsLocal(HttpContext ctx)
+    {
+        if (ctx.Connection.RemoteIpAddress is not { } ip) return true;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (IPAddress.IsLoopback(ip)) return true;
+        var local = ctx.Connection.LocalIpAddress is { } l && l.IsIPv4MappedToIPv6 ? l.MapToIPv4() : ctx.Connection.LocalIpAddress;
+        return local != null && ip.Equals(local);
+    }
 
     static readonly string[] PwFreeGets = ["/api/v1/roles", "/api/v1/perm-groups", "/api/v1/plants"];
 

@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.38 (site always points at the folder you run setup from)
+Version 2.0.0-alpha.39 (first admin sign-in on the server fixed)
 
 FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
@@ -103,3 +103,7 @@ What's new in 2.0.0-alpha.38
 - Fixed: when the AssetTrackNet IIS site was made by an older setup folder (e.g. alpha.1), the site kept pointing at that
   old folder (HTTP Error 500.19, 0x80070003 "Cannot read configuration file"). Setup now always points the site at the
   folder it runs from.
+
+What's new in 2.0.0-alpha.39
+- Fixed: first admin sign-in message pointed to http://localhost:8001 (old port) - now shows this server's own port (8101)
+- Fixed: on the server PC, opening the server by its own name / IP (e.g. http://aischnawip2:8101) now counts as "on the server"

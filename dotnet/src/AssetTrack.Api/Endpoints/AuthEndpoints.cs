@@ -32,7 +32,7 @@ public static class AuthEndpoints
                 throw new ApiError(401, "Invalid user or password");
             }
             if (u.MustChangePw && u.UserId == opt.AdminUser && body.password == opt.AdminPass && !AuthService.IsLocal(ctx))
-                throw new ApiError(403, "First admin sign-in only on the server PC (http://localhost:8001) - set a new password there");
+                throw new ApiError(403, $"First admin sign-in only on the server PC itself: open http://localhost:{ctx.Request.Host.Port ?? 80} there and set a new password");
             if (u.CustomerCode != null) throw new ApiError(403, "Customer staff sign in on the customer HHT (paired by AIS) only");
             u.FailedLogins = 0; u.LockedUntil = null; u.LastLogin = DateTime.UtcNow;
             if (body.device_id != null)
