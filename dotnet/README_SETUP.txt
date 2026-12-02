@@ -2,15 +2,29 @@ AIS AssetTrack - .NET 10 edition - app server setup                         Deve
 =====================================================================================================
 Version 2.0.0-alpha.35 (new console complete - now the default web page)
 
+FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
    [1] installs Microsoft .NET 10 SDK + Hosting Bundle (first time only, needs internet, ~300 MB)
+       - first time only, IIS restarts once: every IIS site pauses for a few seconds. Run it outside shift hours.
    [2] runs the checks  (first time downloads libraries from nuget.org)
    [3] builds the app   (only .dll files - no EXE)
    [4] makes / updates IIS site "AssetTrackNet" on port 8101 in the folder  site\  (firewall opened)
+       - adds only its own site and app pool; other IIS sites, pools and SQL databases are never touched
    [5] checks  http://localhost:8101/api/v1/health  and opens it
-3. New version: unzip the new package over the same folder and run SETUP_ASSETTRACK_NET.bat again.
-   site\pallet.db, site\secret.key and site\appsettings.json are always kept.
+   After this it runs on a small test database file (site\pallet.db) - fine for a first look.
+3. Live database: right-click  SET_DATABASE.bat  > "Run as administrator" and answer 4 questions:
+   SQL Server (AISCHNAWIP2), database name (a NEW empty one, e.g. AssetTrackDB), SQL login, password.
+   It tests the connection, saves the settings and restarts only the AssetTrackNet site.
+   AssetTrack makes all its tables in that database by itself (tested on SQL Server 2008 R2 level).
+   If the login may not create databases, first create the empty database in SSMS.
+4. Open  http://<server>:8101  - first sign-in  admin / Admin@123  (you set a new password at once).
+   Then: Admin > Masters (plants, customers, transporters, pallet types), Admin > Users,
+   Admin > Dispatch Bench link, Admin > GCS inbox settings. HHT: sign-in page > "HHT setup QR".
+
+NEW VERSION
+   Unzip the new package over the same folder and run SETUP_ASSETTRACK_NET.bat again.
+   site\appsettings.json (database settings), site\secret.key and the database are always kept.
 
 If a step stops, send a screenshot of the window to RYZ Systems.
 If downloads are blocked, ask IT to allow aka.ms, download.visualstudio.microsoft.com and api.nuget.org for this server.
@@ -69,3 +83,6 @@ What's new in 2.0.0-alpha.35
 - New console: GCS · PDI match now complete - card list with match counts (live every 15 s), refresh match, request link
   (admin approves), unlink, reopen, remove from queue, link-request approvals
 - Not moved: the old one-workbook "Import all masters" - use the Excel upload per master on the Masters page
+- New: SET_DATABASE.bat - 4 questions (SQL Server, database, login, password), tests the connection, saves the settings,
+  restarts only the AssetTrackNet site. Fresh install on a new empty SQL Server database is tested at SQL Server 2008 R2 level.
+- Fixed: setup now installs the .NET 10 Hosting Bundle even when an older .NET hosting module is already on the server
