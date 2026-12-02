@@ -14,3 +14,8 @@ Version 2.0.0-alpha.29 (current web console served by the .NET server)
 
 If a step stops, send a screenshot of the window to RYZ Systems.
 If downloads are blocked, ask IT to allow aka.ms, download.visualstudio.microsoft.com and api.nuget.org for this server.
+
+What's new in 2.0.0-alpha.29
+- The web console (same pages as today) now opens from the .NET server:  http://<server>:8101/
+- Fixed: web console sign-in was refused on .NET ("app too old") - now same as the Python server
+- Header shows the integration mode (STUB / OFF / LIVE); footer credit "Developed by RYZ Systems"
