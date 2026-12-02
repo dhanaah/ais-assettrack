@@ -1,7 +1,8 @@
 // Ctrl K: find a pallet (number or tag) and open its timeline; also jump to pages. Developed by RYZ Systems
 import { useEffect, useState } from 'react';
 import { api, Json } from './api';
-import { TABS, type Nav } from './App';
+import type { Nav } from './App';
+import { TABS } from './tabs';
 import { statusBadge } from './pages/Pallets';
 
 const PAGES: [string, string][] = TABS.map(t => [t[0], t[1]]);
