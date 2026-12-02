@@ -628,7 +628,7 @@ public class ReturnTests : IDisposable
         Assert.Contains("challan required first", (await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/approve", new { vehicle_no = "TN1" }, hht: false))).GetProperty("detail").GetString());
         var ch = await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/challan", hht: false));
         Assert.Equal(("CHALLANED", "APP"), (ch.GetProperty("status").GetString(), ch.GetProperty("source").GetString()));
-        Assert.Contains("already challaned", (await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/challan", hht: false))).GetProperty("detail").GetString() ?? "already challaned");
+        Assert.Contains("must be READY", (await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/challan", hht: false))).GetProperty("detail").GetString());
         var ap = await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/approve", new { vehicle_no = "tn 01 x 9" }, hht: false));
         Assert.Equal(("APPROVED", "TN01X9"), (ap.GetProperty("status").GetString(), ap.GetProperty("vehicle_no").GetString()));
         Assert.StartsWith("GCS-O-AAC-", ap.GetProperty("gcs_no").GetString());
