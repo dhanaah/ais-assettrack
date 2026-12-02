@@ -98,9 +98,9 @@ app.MapGet("/", (IWebHostEnvironment env) =>
     return Results.Content(html, "text/html; charset=utf-8");
 }).AddEndpointFilter(async (ic, next) => { var h = ic.HttpContext.Response.Headers; h.CacheControl = "no-cache, no-store, must-revalidate"; h.Pragma = "no-cache"; h.Expires = "0"; return await next(ic); });
 // new React console (Phase 4): /app - built bundle in wwwroot/app; the classic console stays at / until every page has moved
-app.MapGet("/app", () => Results.Redirect("/app/"));
-app.MapGet("/app/", (IWebHostEnvironment env) =>
+app.MapGet("/app", (HttpContext ctx, IWebHostEnvironment env) =>
 {
+    if (!(ctx.Request.Path.Value ?? "").EndsWith('/')) return Results.Redirect("/app/");   // "/app" and "/app/" are one route
     var f = Path.Combine(env.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot"), "app", "index.html");
     return File.Exists(f) ? Results.Content(File.ReadAllText(f), "text/html; charset=utf-8") : Results.Content("<h1>AIS AssetTrack</h1><p>New console files missing.</p>", "text/html");
 }).AddEndpointFilter(async (ic, next) => { var h = ic.HttpContext.Response.Headers; h.CacheControl = "no-cache, no-store, must-revalidate"; return await next(ic); });
