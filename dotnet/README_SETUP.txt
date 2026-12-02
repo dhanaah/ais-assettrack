@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.30 (new React console - first pages at /app)
+Version 2.0.0-alpha.31 (new console: GCS · PDI match, plant control tower, users)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
@@ -26,3 +26,9 @@ What's new in 2.0.0-alpha.30
   Pallets (filter / search / Excel), Pallet timeline (every movement + holding days). Ctrl K finds any pallet. Light / dark switch.
 - The classic console stays at  http://<server>:8101/  until every page has moved (user menu > "Open classic console")
 - The new console is already built inside the package (wwwroot\app) - the server does not need Node.js
+
+What's new in 2.0.0-alpha.31
+- New console (/app): GCS inbox · PDI match - open GCS with Bench trip, PDI result, loading bar, card list, PDI sheet / GCS PDF
+- New console: Plant control tower - every plant on one screen with return rate (last 4 weeks)
+- New console: Users - find, add / edit (roles, plant, extra plants, reset password), unlock. Tabs show only what the user may open
+- Fixed: on .NET the PDI match always showed cards as "not loaded" - now marks loaded cards (same as the Python server)

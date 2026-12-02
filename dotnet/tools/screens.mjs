@@ -23,7 +23,9 @@ for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['pick
   await pg.screenshot({ path: `${out}/web_${String(n++).padStart(2, '0')}_${name}.png` });
 }
 // new React console (Phase 4)
-for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline']]) {
+await pg.goto(base + '/app/#/gcs'); await pg.waitForTimeout(2500); await pg.locator('tr.click').first().click().catch(() => {}); await pg.waitForTimeout(800);
+await pg.screenshot({ path: `${out}/new_gcs_cards.png` });
+for (const [key, name] of [['dash', 'dashboard'], ['gcs', 'gcs_pdi_match'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline'], ['tower', 'plant_control_tower'], ['users', 'users']]) {
   await pg.goto(base + '/app/#/' + key); await pg.waitForTimeout(2000);
   await pg.screenshot({ path: `${out}/new_${name}.png` });
 }

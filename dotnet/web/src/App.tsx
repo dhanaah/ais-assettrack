@@ -5,15 +5,23 @@ import Dashboard from './pages/Dashboard';
 import Pallets from './pages/Pallets';
 import Timeline from './pages/Timeline';
 import Search from './Search';
+import Gcs from './pages/Gcs';
+import Tower from './pages/Tower';
+import Users from './pages/Users';
 
 export type Me = { user_id: string; name: string; plant: string | null; roles: string[]; perms: string[]; must_change_pw: boolean };
 export type Nav = (page: string, arg?: string) => void;
-const TABS: [string, string, string, string?][] = [
+// [page, label, hint, permissions (any one opens the tab; none = everyone)]
+const TABS: [string, string, string, string[]?][] = [
   ['dash', 'Dashboard', 'Pallet position, customer holding and live activity'],
+  ['gcs', 'GCS inbox · PDI match', 'Open GCS with Bench trip, PDI result and loading', ['INTEGRATION_CONFIG', 'REPORTS_ALL', 'LOGISTICS_APPROVE', 'CHALLAN_REQUEST', 'PDI_CHECK', 'REPORTS_PLANT']],
   ['pallets', 'Pallets', 'Find any pallet - click one to see its timeline'],
   ['timeline', 'Pallet timeline', 'Every movement of one pallet, newest first'],
+  ['tower', 'Plant control tower', 'Every plant on one screen'],
+  ['users', 'Users', 'Users, roles, unlock', ['PLANT_USERS_ADMIN', 'USER_ADMIN', 'INTEGRATION_CONFIG']],
 ];
-export const VERSION = '2.0.0-alpha.30';
+export const canOpen = (me: Me, t: (typeof TABS)[number]) => !t[3] || t[3].some(p => me.perms.includes(p));
+export const VERSION = '2.0.0-alpha.31';
 
 function readHash(): [string, string | undefined] {
   const [p, a] = location.hash.replace(/^#\/?/, '').split('/');
@@ -77,12 +85,15 @@ export default function App() {
 
       {!authed ? <Login onDone={() => setAuthed(true)} /> : me?.must_change_pw ? <ChangePw onDone={() => api<Me>('/auth/me').then(setMe)} /> : <>
         <nav className="tabs">
-          {TABS.map(([k, l, h]) => <button key={k} className={'tab' + (page === k ? ' on' : '')} title={h} onClick={() => nav(k)}>{l}</button>)}
+          {TABS.filter(t => me && canOpen(me, t)).map(([k, l, h]) => <button key={k} className={'tab' + (page === k ? ' on' : '')} title={h} onClick={() => nav(k)}>{l}</button>)}
         </nav>
         <main>
           {!me ? <div className="empty">Loading…</div>
             : page === 'pallets' ? <Pallets key={arg ?? ''} me={me} nav={nav} status={arg} />
             : page === 'timeline' ? <Timeline palletNo={arg} nav={nav} />
+            : page === 'gcs' ? <Gcs me={me} nav={nav} />
+            : page === 'tower' ? <Tower me={me} nav={nav} />
+            : page === 'users' && canOpen(me, TABS[5]) ? <Users me={me} />
             : <Dashboard me={me} nav={nav} />}
         </main>
       </>}

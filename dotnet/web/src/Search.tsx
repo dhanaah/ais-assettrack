@@ -4,7 +4,7 @@ import { api, Json } from './api';
 import type { Nav } from './App';
 import { statusBadge } from './pages/Pallets';
 
-const PAGES: [string, string][] = [['dash', 'Dashboard'], ['pallets', 'Pallets']];
+const PAGES: [string, string][] = [['dash', 'Dashboard'], ['gcs', 'GCS inbox · PDI match'], ['pallets', 'Pallets'], ['timeline', 'Pallet timeline'], ['tower', 'Plant control tower'], ['users', 'Users']];
 
 export default function Search({ nav, close }: { nav: Nav; close: () => void }) {
   const [q, setQ] = useState(''); const [rows, setRows] = useState<Json[]>([]); const [sel, setSel] = useState(0);

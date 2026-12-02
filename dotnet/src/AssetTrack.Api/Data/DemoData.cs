@@ -33,6 +33,25 @@ public static class DemoData
             for (var k = 0; k < r.Next(2, 9); k++)
                 db.PalletHistory.Add(new PalletHistory { PalletNo = $"AIS-AAC-RW-{4202 + r.Next(58):D7}", Ts = now.AddDays(-d).AddMinutes(-r.Next(600)), EventType = k % 2 == 0 ? "GATE_OUT" : "RETURN_RECEIVED",
                     FromStatus = k % 2 == 0 ? "ALLOCATED" : "IN_RETURN", ToStatus = k % 2 == 0 ? "AT_CUSTOMER" : "AVAILABLE", PlantCode = "AAC", CustomerCode = k % 3 == 0 ? "HMIL" : "RNAIPL", UserId = "sec.out1" });
+        db.Plants.Add(new Plant { Code = "ASP", Name = "ASP Pune", Active = true, HoldingDaysDefault = 30 });
+        string[] veh = ["TN87E3739", "TN09BK4410", "TN87F1098", "TN18AX2203"];
+        for (var i = 0; i < 4; i++)
+        {
+            var no = $"PL-AAC-{12905 - i}";
+            db.PickLists.Add(new PickList { PicklistNo = no, PlantCode = "AAC", CustomerCode = i == 1 ? "RNAIPL" : "HMIL", CustomerName = i == 1 ? "Renault Nissan Oragadam" : "Hyundai Sriperumbudur",
+                GcsNo = $"FGCHN2627/{12905 - i}", VehicleNo = veh[i], Qty = 18 + 2 * i, Status = i == 1 ? "READY" : "GCS_INBOX", Source = "GCS", CreatedAt = now.AddMinutes(-40 * (i + 1)) });
+            for (var c = 0; c < 6; c++)
+                db.GcsLpns.Add(new GcsLpn { PicklistNo = no, LpnNo = $"P1026{6600000 + 100 * i + c}", PalletRef = $"RW-{810 + c}", InvoiceNo = $"INV{2600 + i}" });
+        }
+        void U(string id, string name, string? plant, string role, bool locked = false, string? cust = null) =>
+            db.Users.Add(new User { UserId = id, FullName = name, PlantCode = plant, CustomerCode = cust, PasswordHash = AuthHash, MustChangePw = false, LastLogin = now.AddHours(-new Random(id.Length).Next(2, 60)),
+                LockedUntil = locked ? now.AddMinutes(30) : null, Roles = [new UserRole { RoleCode = role }] });
+        U("sec.out1", "Gate 2 Security", "AAC", "SEC_OUT");
+        U("yard.aac", "Yard In-charge", "AAC", "YARD", locked: true);
+        U("qa.aac", "QA / PDI Chennai", "AAC", "QA");
+        U("log.asp", "Logistics Pune", "ASP", "LOG");
         await db.SaveChangesAsync();
     }
+
+    static readonly string AuthHash = AssetTrack.Api.Security.AuthService.HashPw("Demo@2026x");
 }

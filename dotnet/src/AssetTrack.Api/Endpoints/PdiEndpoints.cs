@@ -33,7 +33,10 @@ public static class PdiEndpoints
             p.RequirePlant(k.PlantCode);
             if (k.Status == "LINKED" && k.LinkedPicklist != null && await db.PickLists.FindAsync(k.LinkedPicklist) is { } k2 && k2.Status != "LINKED") k = k2;
             var r = await m.Reconcile(k);
-            foreach (var c in (List<Dictionary<string, object?>>)r["cards"]!) c["loaded"] = false;      // loading comes in the next step
+            var loaded = (await db.PickListLines.Where(l => l.PicklistNo == k.PicklistNo && l.LoadedAt != null).Select(l => l.PalletNo).ToListAsync()).ToHashSet();
+            var palOf = (await db.GcsLpns.Where(g => g.PicklistNo == k.PicklistNo).ToListAsync()).GroupBy(g => g.LpnNo).ToDictionary(g => g.Key, g => g.Last().PalletNo);
+            foreach (var c in (List<Dictionary<string, object?>>)r["cards"]!)        // loaded = the card's LPN is on a pallet already loaded on the vehicle (as Python)
+                c["loaded"] = c.GetValueOrDefault("lpn_no") is string lpn && palOf.TryGetValue(lpn, out var pn) && pn != null && loaded.Contains(pn);
             var key = k.LinkedPicklist ?? "-";
             r["requests"] = (await db.GcsLinkRequests.Where(x => x.GcsPicklist == k.PicklistNo || x.GcsPicklist == key).OrderByDescending(x => x.Id).ToListAsync()).Select(Row.Of);
             r["vehicle_no"] = k.VehicleNo; r["customer_code"] = k.CustomerCode; r["status"] = k.Status;
