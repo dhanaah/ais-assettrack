@@ -95,6 +95,13 @@ public class AuthTests : IDisposable
     }
 
     [Fact]
+    public async Task Web_console_login_without_app_version_is_allowed()
+    {
+        var r = await Login("py.user", "Python@1234", "WEB", null);   // the web console sends device_id WEB and no app_version (as Python: no version = ok)
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+    }
+
+    [Fact]
     public async Task Admin_must_change_password_first_then_old_token_stops()
     {
         var t = (await J(await Login("admin", "Admin@123"))).GetProperty("token").GetString();

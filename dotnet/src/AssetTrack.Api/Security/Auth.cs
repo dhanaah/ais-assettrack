@@ -182,6 +182,6 @@ public class AuthService(AppDb db, ServerOptions opt)
             NewValue = newValue is null ? null : System.Text.Json.JsonSerializer.Serialize(newValue)
         });
 
-    public static bool ClientOk(string? v, string min) => Ver(v).CompareTo(Ver(min)) >= 0;
+    public static bool ClientOk(string? v, string min) => string.IsNullOrWhiteSpace(v) || Ver(v).CompareTo(Ver(min)) >= 0;
     static Version Ver(string? v) => Version.TryParse((v ?? "0").Split('-')[0] is var s && s.Contains('.') ? s : s + ".0", out var x) ? x : new Version(0, 0);
 }
