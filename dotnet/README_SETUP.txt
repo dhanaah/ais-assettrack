@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.35 (new console complete - now the default web page)
+Version 2.0.0-alpha.36 (setup works on a slow / proxied internet line)
 
 FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
@@ -27,6 +27,9 @@ NEW VERSION
    site\appsettings.json (database settings), site\secret.key and the database are always kept.
 
 If a step stops, send a screenshot of the window to RYZ Systems.
+If the .NET 10 Hosting Bundle will not download on the server: on any PC with internet open
+https://dotnet.microsoft.com/download/dotnet/10.0 > ASP.NET Core Runtime > Windows > Hosting Bundle, save it as
+dotnet-hosting-win.exe in this folder and run SETUP_ASSETTRACK_NET.bat again (it uses the file, no download).
 If downloads are blocked, ask IT to allow aka.ms, download.visualstudio.microsoft.com and api.nuget.org for this server.
 
 What's new in 2.0.0-alpha.29
@@ -86,3 +89,8 @@ What's new in 2.0.0-alpha.35
 - New: SET_DATABASE.bat - 4 questions (SQL Server, database, login, password), tests the connection, saves the settings,
   restarts only the AssetTrackNet site. Fresh install on a new empty SQL Server database is tested at SQL Server 2008 R2 level.
 - Fixed: setup now installs the .NET 10 Hosting Bundle even when an older .NET hosting module is already on the server
+
+What's new in 2.0.0-alpha.36
+- Setup: Hosting Bundle download waits up to 30 minutes, uses the server's proxy, then retries with Windows BITS and curl
+- Setup: a dotnet-hosting-win.exe placed in the setup folder is installed without any download
+- Setup: if the download still fails but IIS already has a .NET module and the .NET 10 runtime is on the server, setup carries on

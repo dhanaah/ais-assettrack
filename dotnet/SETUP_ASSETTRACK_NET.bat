@@ -28,16 +28,9 @@ if errorlevel 1 (
   "%T%\sdk.exe" /install /quiet /norestart || (echo SDK install failed & pause & exit /b 1)
 ) else (echo       SDK already installed)
 REM install the .NET 10 Hosting Bundle once, even when an older .NET hosting module is already on the server (other IIS apps keep theirs)
-if not exist "%ProgramData%\AIS_AssetTrack\hosting10.done" (
-  echo       downloading .NET 10 Hosting Bundle ...
-  powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://aka.ms/dotnet/10.0/dotnet-hosting-win.exe' -OutFile '%T%\hosting.exe'" || goto :neterr
-  echo       installing .NET 10 Hosting Bundle - please wait ...
-  "%T%\hosting.exe" /install /quiet /norestart || (echo Hosting Bundle install failed & pause & exit /b 1)
-  echo       restarting IIS once so it loads the new module - every IIS site pauses for a few seconds
-  iisreset >nul
-  if not exist "%ProgramData%\AIS_AssetTrack" mkdir "%ProgramData%\AIS_AssetTrack"
-  echo done> "%ProgramData%\AIS_AssetTrack\hosting10.done"
-) else (echo       Hosting Bundle already installed)
+ver >nul
+if exist "%ProgramData%\AIS_AssetTrack\hosting10.done" (echo       Hosting Bundle already installed) else (call :hosting)
+if errorlevel 1 exit /b 1
 
 echo.
 echo [2/5] Checks (tests) - first time downloads libraries from nuget.org
@@ -74,6 +67,50 @@ echo        Open  http://localhost:%PORT%/api/v1/health   (first sign-in admin /
 start "" http://localhost:%PORT%/api/v1/health
 pause
 exit /b 0
+
+:hosting
+set "HB=%T%\hosting.exe"
+if exist "%SRC%dotnet-hosting-win.exe" (
+  echo       using dotnet-hosting-win.exe from this folder - no download
+  copy /y "%SRC%dotnet-hosting-win.exe" "%HB%" >nul
+  goto :hb_install
+)
+echo       downloading .NET 10 Hosting Bundle - about 100 MB, can take several minutes on a slow line ...
+del "%HB%" >nul 2>&1
+powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; [Net.WebRequest]::DefaultWebProxy.Credentials=[Net.CredentialCache]::DefaultCredentials; Invoke-WebRequest -UseBasicParsing -TimeoutSec 1800 'https://aka.ms/dotnet/10.0/dotnet-hosting-win.exe' -OutFile '%HB%'" >nul 2>&1
+if exist "%HB%" goto :hb_install
+echo       first try failed - trying again with Windows BITS ...
+powershell -NoProfile -Command "Start-BitsTransfer -Source 'https://aka.ms/dotnet/10.0/dotnet-hosting-win.exe' -Destination '%HB%'" >nul 2>&1
+if exist "%HB%" goto :hb_install
+echo       trying again with curl ...
+curl.exe -L --retry 3 --max-time 1800 -o "%HB%" "https://aka.ms/dotnet/10.0/dotnet-hosting-win.exe" >nul 2>&1
+if exist "%HB%" goto :hb_install
+REM no download: carry on when IIS already has a .NET hosting module and the .NET 10 runtime is here (it came with the SDK)
+reg query "HKLM\SOFTWARE\Microsoft\IIS Extensions\IIS AspNetCore Module V2" >nul 2>&1 || goto :hb_fail
+dotnet --list-runtimes 2>nul | findstr /c:"Microsoft.AspNetCore.App 10." >nul || goto :hb_fail
+echo.
+echo       NOTE: the .NET 10 Hosting Bundle could not be downloaded, but this server already has an IIS .NET module
+echo       and the .NET 10 runtime - setup carries on. Install the Hosting Bundle later when convenient:
+echo       copy dotnet-hosting-win.exe into this folder and run this setup again.
+echo.
+exit /b 0
+:hb_install
+echo       installing .NET 10 Hosting Bundle - please wait ...
+"%HB%" /install /quiet /norestart || (echo Hosting Bundle install failed & pause & exit /b 1)
+echo       restarting IIS once so it loads the new module - every IIS site pauses for a few seconds
+iisreset >nul
+if not exist "%ProgramData%\AIS_AssetTrack" mkdir "%ProgramData%\AIS_AssetTrack"
+echo done> "%ProgramData%\AIS_AssetTrack\hosting10.done"
+exit /b 0
+:hb_fail
+echo.
+echo  The .NET 10 Hosting Bundle could not be downloaded on this server.
+echo  Easy way: on any PC with internet open  https://dotnet.microsoft.com/download/dotnet/10.0
+echo  under "ASP.NET Core Runtime" - Windows, click "Hosting Bundle", save the file as  dotnet-hosting-win.exe
+echo  copy it into this folder and run SETUP_ASSETTRACK_NET.bat again.
+echo  Or ask IT to allow aka.ms and builds.dotnet.microsoft.com for this server.
+pause
+exit /b 1
 
 :neterr
 echo Download failed - this server cannot reach aka.ms / download.visualstudio.microsoft.com.
