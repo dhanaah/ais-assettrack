@@ -3,8 +3,9 @@ import { chromium } from 'playwright';
 const base = process.env.BASE || 'http://localhost:5099', out = process.env.OUT || 'screens';
 const j = (r) => r.json();
 const post = (p, b, t) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: JSON.stringify(b) }).then(j);
-let t = (await post('/api/v1/auth/login', { user_id: 'admin', password: 'Admin@123', device_id: 'WEB' })).token;
-t = (await post('/api/v1/auth/change-password', { old_password: 'Admin@123', new_password: 'Admin@2026x' }, t)).token;
+const L = await post('/api/v1/auth/login', { user_id: 'admin', password: 'Admin@123', device_id: 'WEB' }); console.log('LOGIN', JSON.stringify(L).slice(0, 300));
+const C = await post('/api/v1/auth/change-password', { old_password: 'Admin@123', new_password: 'Admin@2026x' }, L.token); console.log('CHPW', JSON.stringify(C).slice(0, 300));
+let t = C.token || L.token;
 for (const h of [{}, { 'x-device-id': 'WEB-Chrome-test' }]) { const r = await fetch(base + '/api/v1/auth/me', { headers: { authorization: 'Bearer ' + t, ...h } }); console.log('ME', JSON.stringify(h), r.status, (await r.text()).slice(0, 200)); }
 const b = await chromium.launch();
 const pg = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
