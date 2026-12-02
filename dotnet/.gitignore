@@ -3,3 +3,6 @@ obj/
 *.db
 *.db-*
 secret.key
+tools/node_modules/
+tools/package*.json
+tools/screens/

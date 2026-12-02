@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.28 (pick list web actions: GCS open, challan, approve, unlink, reopen; web moves / receipt / zones; print links)
+Version 2.0.0-alpha.29 (current web console served by the .NET server)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:

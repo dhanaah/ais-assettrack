@@ -54,6 +54,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamin
 
 var app = builder.Build();
 
+app.UseStaticFiles();                // /static (current web console assets), /brand (logos)
 app.UseMiddleware<AssetTrack.Api.Activity.ActivityMiddleware>();          // activity log (outside the error handler: sees every status)
 
 // every error goes out as {"detail": "..."} with its status - as FastAPI does, so the HHT shows the same messages
@@ -86,12 +87,19 @@ MasterIoEndpoints.Map(app);
 ExternalEndpoints.Map(app);
 ActivityEndpoints.Map(app);
 HhtEndpoints.Map(app);
+// web console: the current console page (same as the Python server) until the new React console (Phase 4) replaces it
+app.MapGet("/", (IWebHostEnvironment env) =>
+{
+    var f = Path.Combine(env.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot"), "static", "index.html");
+    var html = File.Exists(f) ? File.ReadAllText(f).Replace("%%APP_VERSION%%", Program.Version) : "<h1>AIS AssetTrack</h1><p>Web console files missing.</p>";
+    return Results.Content(html, "text/html; charset=utf-8");
+}).AddEndpointFilter(async (ic, next) => { var h = ic.HttpContext.Response.Headers; h.CacheControl = "no-cache, no-store, must-revalidate"; h.Pragma = "no-cache"; h.Expires = "0"; return await next(ic); });
 WebActionEndpoints.Map(app);
 app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.28";
+    public const string Version = "2.0.0-alpha.29";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>

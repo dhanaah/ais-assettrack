@@ -30,3 +30,14 @@ jobs:
           [ -d "$d" ] || exit 0
           gh release view dotnet-samples >/dev/null 2>&1 || gh release create dotnet-samples --prerelease --title ".NET sample documents (test output)" --notes "Built by the tests - not for use."
           gh release upload dotnet-samples $d/*.pdf --clobber
+      - name: Web console screenshots on the .NET server (for review)
+        if: always() && github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p /tmp/atweb && cd src/AssetTrack.Api
+          ConnectionStrings__AssetTrack="Data Source=/tmp/atweb/at.db" Database__Provider=Sqlite AssetTrack__GcsScheduler=0 AssetTrack__BenchScheduler=0 AssetTrack__RetryJob=0 \
+            ASPNETCORE_URLS=http://localhost:5099 nohup dotnet bin/Release/net10.0/AssetTrack.Api.dll > /tmp/atweb/server.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://localhost:5099/api/v1/health && break; sleep 1; done
+          cd ../../tools && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          mkdir -p screens && node screens.mjs; tail -20 /tmp/atweb/server.log
+          gh release upload dotnet-samples screens/*.png --clobber
