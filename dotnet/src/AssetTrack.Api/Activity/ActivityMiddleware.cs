@@ -34,14 +34,14 @@ public class ActivityMiddleware(RequestDelegate next, IServiceScopeFactory scope
 
     public static (string? Act, string? Ent, string? Ref) Classify(string method, string path)
     {
-        foreach (var (m, pre, act, ent) in Actions)
-            if (method == m && path.StartsWith(pre)) { var r = path[pre.Length..].Trim('/'); return (act, ent, r.Length > 0 ? r : null); }
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length >= 4 && parts[1] == "v1" && method != "GET")
+        if (parts.Length >= 4 && parts[1] == "v1" && method != "GET")        // sub-actions first: /slips/X/gate-in is a gate-in, not a slip create
         {
-            if (Sub.TryGetValue(parts[^1], out var a)) return (a, parts[2].TrimEnd('s'), parts[3]);
+            if (Sub.TryGetValue(parts[^1], out var a)) return (a, parts[2].TrimEnd('s'), string.Join("/", parts[3..^1]));
             if (parts.Length >= 5 && parts[^2] == "resolve") return ("EXCEPTION_RESOLVE", "slip_line", $"{parts[3]}/{parts[^1]}");
         }
+        foreach (var (m, pre, act, ent) in Actions)
+            if (method == m && path.StartsWith(pre)) { var r = path[pre.Length..].Trim('/'); return (act, ent, r.Length > 0 ? r : null); }
         return (null, null, null);
     }
 
