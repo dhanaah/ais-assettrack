@@ -340,20 +340,20 @@ public static class ExternalEndpoints
             var svg = new SvgQRCode(new QRCodeGenerator().CreateQrCode(SlipQr(sl, auth), QRCodeGenerator.ECCLevel.M)).GetGraphic(5);
             static string E(object? v) => WebUtility.HtmlEncode(v?.ToString() ?? "");
             var rows = string.Concat(lines.Select((p, i) => $"<tr><td>{i + 1}</td><td>{E(p)}</td><td>{E(Loading.ShortRef(p))}</td></tr>"));
-            var html = $"""
-<!doctype html><html><head><meta charset="utf-8"><title>Pallet Return Slip {E(sl.SlipNo)}</title><style>
-@page{{size:A4;margin:12mm}}body{{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#111;margin:0}}.top{{display:flex;justify-content:space-between;align-items:flex-start;border:2px solid #1e3a8a;padding:10px;border-radius:6px}}
-h1{{font-size:20px;margin:0;color:#1e3a8a}}.qr svg{{width:150px;height:150px}}table{{border-collapse:collapse;width:100%;margin-top:10px}}th,td{{border:1px solid #94a3b8;padding:4px 6px;text-align:left}}th{{background:#1e3a8a;color:#fff}}
-.kv td{{border:none;padding:2px 6px}}.foot{{margin-top:16px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}}.sign{{display:flex;gap:10px;margin-top:22px}}.sign div{{flex:1;border:1px solid #94a3b8;height:60px;padding:4px;font-weight:bold}}@media print{{button{{display:none}}}}
+            var html = $$"""
+<!doctype html><html><head><meta charset="utf-8"><title>Pallet Return Slip {{E(sl.SlipNo)}}</title><style>
+@page{size:A4;margin:12mm}body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#111;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-start;border:2px solid #1e3a8a;padding:10px;border-radius:6px}
+h1{font-size:20px;margin:0;color:#1e3a8a}.qr svg{width:150px;height:150px}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #94a3b8;padding:4px 6px;text-align:left}th{background:#1e3a8a;color:#fff}
+.kv td{border:none;padding:2px 6px}.foot{margin-top:16px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}.sign{display:flex;gap:10px;margin-top:22px}.sign div{flex:1;border:1px solid #94a3b8;height:60px;padding:4px;font-weight:bold}@media print{button{display:none}}
 </style></head><body>
-<div class="top"><div><h1>PALLET RETURN SLIP</h1><div>Returnable pallets of Asahi India Glass Ltd - plant <b>{E(sl.PlantCode)} {E(pl?.Name)}</b></div>
-<table class="kv"><tr><td>Slip No</td><td><b>{E(sl.SlipNo)}</b></td></tr><tr><td>Customer</td><td><b>{E(c?.Name ?? sl.CustomerCode)}</b> ({E(sl.CustomerCode)})</td></tr>
-<tr><td>Vehicle</td><td><b>{E(sl.VehicleNo)}</b></td></tr><tr><td>Customer challan</td><td>{E(sl.CustomerChallanNo)}</td></tr><tr><td>Driver</td><td>{E(sl.DriverName)} {E(sl.DriverMobile)}</td></tr>
-<tr><td>Pallets</td><td><b>{sl.DeclaredQty}</b></td></tr><tr><td>Made</td><td>{sl.CreatedAt.ToString("dd-MMM-yy HH:mm", CultureInfo.InvariantCulture)} UTC</td></tr></table></div>
-<div class="qr">{svg}<div style="text-align:center;font-size:10px">Scan at the AIS IN gate</div></div></div>
-<table><tr><th>#</th><th>Pallet</th><th>Ref</th></tr>{rows}</table>
+<div class="top"><div><h1>PALLET RETURN SLIP</h1><div>Returnable pallets of Asahi India Glass Ltd - plant <b>{{E(sl.PlantCode)}} {{E(pl?.Name)}}</b></div>
+<table class="kv"><tr><td>Slip No</td><td><b>{{E(sl.SlipNo)}}</b></td></tr><tr><td>Customer</td><td><b>{{E(c?.Name ?? sl.CustomerCode)}}</b> ({{E(sl.CustomerCode)}})</td></tr>
+<tr><td>Vehicle</td><td><b>{{E(sl.VehicleNo)}}</b></td></tr><tr><td>Customer challan</td><td>{{E(sl.CustomerChallanNo)}}</td></tr><tr><td>Driver</td><td>{{E(sl.DriverName)}} {{E(sl.DriverMobile)}}</td></tr>
+<tr><td>Pallets</td><td><b>{{sl.DeclaredQty}}</b></td></tr><tr><td>Made</td><td>{{sl.CreatedAt.ToString("dd-MMM-yy HH:mm", CultureInfo.InvariantCulture)}} UTC</td></tr></table></div>
+<div class="qr">{{svg}}<div style="text-align:center;font-size:10px">Scan at the AIS IN gate</div></div></div>
+<table><tr><th>#</th><th>Pallet</th><th>Ref</th></tr>{{rows}}</table>
 <div class="sign"><div>Customer (stores)</div><div>Driver</div><div>AIS security (IN gate)</div></div>
-<div class="foot"><span>AIS AssetTrack v{Program.Version} · Developed by RYZ Systems</span><span><button onclick="print()">Print</button></span></div>
+<div class="foot"><span>AIS AssetTrack v{{Program.Version}} · Developed by RYZ Systems</span><span><button onclick="print()">Print</button></span></div>
 </body></html>
 """;
             return Results.Content(html, "text/html; charset=utf-8");
