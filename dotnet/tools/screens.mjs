@@ -5,10 +5,11 @@ const j = (r) => r.json();
 const post = (p, b, t) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: JSON.stringify(b) }).then(j);
 let t = (await post('/api/v1/auth/login', { user_id: 'admin', password: 'Admin@123', device_id: 'WEB' })).token;
 t = (await post('/api/v1/auth/change-password', { old_password: 'Admin@123', new_password: 'Admin@2026x' }, t)).token;
+for (const h of [{}, { 'x-device-id': 'WEB-Chrome-test' }]) { const r = await fetch(base + '/api/v1/auth/me', { headers: { authorization: 'Bearer ' + t, ...h } }); console.log('ME', JSON.stringify(h), r.status, (await r.text()).slice(0, 200)); }
 const b = await chromium.launch();
 const pg = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 pg.on('pageerror', e => console.log('PAGE ERROR', e.message));
-pg.on('response', r => { if (r.status() >= 400) console.log('HTTP', r.status(), r.request().method(), r.url()); });
+pg.on('response', r => { if (r.status() >= 400) r.text().then(x => console.log('HTTP', r.status(), r.request().method(), r.url(), JSON.stringify(r.request().headers()), x.slice(0, 200))).catch(() => {}); });
 pg.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
 await pg.goto(base + '/'); await pg.waitForTimeout(1500);
 await pg.screenshot({ path: `${out}/web_01_login.png` });
