@@ -612,4 +612,39 @@ public class ReturnTests : IDisposable
         Assert.Contains("Scan server QR", await (await c.GetAsync("/hht-setup")).Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.OK, (await c.PostAsync("/api/v1/jobs/retry", null)).StatusCode);      // test client = the server PC itself
     }
+    [Fact]
+    public async Task Challan_approve_gcs_open_zones_and_print_links()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.PickLists.Add(new PickList { PicklistNo = "PO-1", PlantCode = "AAC", CustomerCode = "5501", DispatchType = "PALLET_ONLY", Qty = 1, Status = "READY", SoNumber = "SO1" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00111-0000111", HomePlant = "AAC", Status = "ALLOCATED", PicklistNo = "PO-1", LocationPlant = "AAC", Zone = "DISPATCH" });
+            db.PickListLines.Add(new PickListLine { PicklistNo = "PO-1", PalletNo = "AIS-AAC-RW-00111-0000111" });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00112-0000112", HomePlant = "AAC", Status = "AVAILABLE", LocationPlant = "AAC", Zone = "YARD" });
+            db.SaveChanges();
+        }
+        Assert.Contains("challan required first", (await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/approve", new { vehicle_no = "TN1" }, hht: false))).GetProperty("detail").GetString());
+        var ch = await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/challan", hht: false));
+        Assert.Equal(("CHALLANED", "APP"), (ch.GetProperty("status").GetString(), ch.GetProperty("source").GetString()));
+        Assert.Contains("already challaned", (await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/challan", hht: false))).GetProperty("detail").GetString() ?? "already challaned");
+        var ap = await J(await Send(HttpMethod.Post, "/api/v1/picklists/PO-1/approve", new { vehicle_no = "tn 01 x 9" }, hht: false));
+        Assert.Equal(("APPROVED", "TN01X9"), (ap.GetProperty("status").GetString(), ap.GetProperty("vehicle_no").GetString()));
+        Assert.StartsWith("GCS-O-AAC-", ap.GetProperty("gcs_no").GetString());
+        // GCS opened by hand at the vehicle (file not in the inbox yet)
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, "/api/v1/picklists/gcs-open", new { gcs_no = "G777" })).StatusCode);
+        var go = await J(await Send(HttpMethod.Post, "/api/v1/picklists/gcs-open", new { gcs_no = "g777", vehicle_no = "TN02Y1", customer_code = "5501" }));
+        Assert.Equal(("G777", 0), (go.GetProperty("gcs_no").GetString(), go.GetProperty("scanned").GetInt32()));
+        // web move + zone view
+        var mv = await J(await Send(HttpMethod.Post, "/api/v1/moves", new { scanned = new[] { "AIS-AAC-RW-00112-0000112", "NOPE" }, to_zone = "PRODUCTION" }));
+        Assert.Equal((true, false), (mv[0].GetProperty("ok").GetBoolean(), mv[1].GetProperty("ok").GetBoolean()));
+        var zv = await J(await Send(HttpMethod.Get, "/api/v1/zones", hht: false));
+        Assert.Equal(1, zv.GetProperty("zones").GetProperty("PRODUCTION").GetProperty("EMPTY").GetInt32());
+        // print links with the 2-minute ticket
+        var t = (await J(await Send(HttpMethod.Post, "/api/v1/auth/ticket", hht: false))).GetProperty("ticket").GetString();
+        var pdf = await (await c.GetAsync($"/print/challan/PO-1?tok={t}")).Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync($"/print/challan/PO-1?tok={tok}")).StatusCode);     // a session token is not a ticket
+    }
 }

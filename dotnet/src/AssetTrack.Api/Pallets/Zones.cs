@@ -24,6 +24,7 @@ public class Zones(AppDb db, Loading loading)
     static readonly string[] ReturnReasons = ["REJECTION", "DAMAGE", "LOT_OUT"];
     static readonly Dictionary<string, string> MoveLoad = new() { ["PRODUCTION"] = "EMPTY", ["FGWH"] = "LOADED", ["DISPATCH"] = "LOADED", ["PACKING"] = "LOADED", ["YARD"] = "EMPTY" };
     public static readonly string[] ReceiptZones = ["FGWH", "PACKING"];
+    public static List<string> RouteNames => Moves.Select(m => $"{m.Item1}>{m.Item2}").Order().ToList();
     static readonly string[] LiveLpn = ["AVAILABLE", "RESERVED", "PICKED", "PDI_OK"];
     static readonly Dictionary<string, string> Role = new()
     {

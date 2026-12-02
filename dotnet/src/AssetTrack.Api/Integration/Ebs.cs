@@ -234,4 +234,43 @@ public class Ebs(AppDb db, IConfiguration conf, IHttpClientFactory http)
         }
         catch (Exception e) { LogSys("EBS", "RETURN_CHALLAN", k.PicklistNo, false, e.Message, payload); return (false, null, null, e.Message); }
     }
+    public async Task<(bool Ok, string? Inv, DateTime? Date, string Msg)> FetchInvoice(PickList k)
+    {
+        switch (Mode)
+        {
+            case "OFF": LogSys("EBS", "INVOICE_FETCH", k.PicklistNo, false, "OFF"); return (false, null, null, "EBS unavailable");
+            case "STUB":
+                var inv = $"INV{k.PlantCode}{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 1_000_000:D6}";
+                LogSys("EBS", "INVOICE_FETCH", k.PicklistNo, true, "stub", new { so = k.SoNumber }, new { invoice_no = inv }); return (true, inv, DateTime.UtcNow, "stub");
+        }
+        try
+        {
+            var url = Cfg("EbsInvoiceUrl", "PALLET_EBS_INVOICE_URL") ?? throw new InvalidOperationException("Integration:EbsInvoiceUrl not set");
+            var resp = await Get(url, "so=" + Uri.EscapeDataString(k.SoNumber ?? ""));
+            var inv = (resp["invoice_no"] ?? resp["TRX_NUMBER"])?.ToString();
+            if (string.IsNullOrEmpty(inv)) { LogSys("EBS", "INVOICE_FETCH", k.PicklistNo, false, "not yet invoiced", new { so = k.SoNumber }, resp); return (false, null, null, $"Invoice not yet generated in EBS for SO {k.SoNumber}"); }
+            var dt = DateTime.TryParse((resp["invoice_date"] ?? resp["TRX_DATE"])?.ToString(), out var d) ? d : DateTime.UtcNow;
+            LogSys("EBS", "INVOICE_FETCH", k.PicklistNo, true, "ok", new { so = k.SoNumber }, resp); return (true, inv, dt, "ok");
+        }
+        catch (Exception e) { LogSys("EBS", "INVOICE_FETCH", k.PicklistNo, false, e.Message); return (false, null, null, e.Message); }
+    }
+
+    public async Task<(bool Ok, string? Gcs, string Msg)> CreateGcsOutward(PickList k)
+    {
+        var payload = new { challan_no = k.ChallanNo, vehicle = k.VehicleNo, qty = k.Qty, customer = k.CustomerCode, transporter = k.TransporterCode };
+        switch (Mode)
+        {
+            case "OFF": LogSys("GCS", "OUT_CREATE", k.PicklistNo, false, "OFF", payload); return (false, null, "GCS unavailable - manual gate-pass mode");
+            case "STUB":
+                var g = $"GCS-O-{k.PlantCode}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 100000:D5}";
+                LogSys("GCS", "OUT_CREATE", k.PicklistNo, true, "stub", payload, new { gcs = g }); return (true, g, "stub");
+        }
+        try
+        {
+            var ep = (await db.Plants.FindAsync(k.PlantCode))?.GcsEndpoint ?? throw new InvalidOperationException("plant GCS endpoint not set");
+            var resp = await Post(ep.TrimEnd('/') + "/outward", payload);
+            var g = resp["gcs_no"]?.ToString(); LogSys("GCS", "OUT_CREATE", k.PicklistNo, true, "ok", payload, resp); return (true, g, "ok");
+        }
+        catch (Exception e) { LogSys("GCS", "OUT_CREATE", k.PicklistNo, false, e.Message, payload); return (false, null, e.Message); }
+    }
 }
