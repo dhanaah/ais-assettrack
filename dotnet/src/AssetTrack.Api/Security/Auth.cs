@@ -89,7 +89,7 @@ public class AuthService(AppDb db, ServerOptions opt)
         {
             IssuerSigningKey = Key, ValidateIssuer = false, ValidateAudience = false, ValidateLifetime = true, ClockSkew = TimeSpan.Zero, ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
         });
-        if (!r.IsValid || r.Claims.GetValueOrDefault("typ") as string != "cust" || r.Claims.GetValueOrDefault("cust") as string != $"{c.PlantCode}/{c.Code}") return null;
+        if (!r.IsValid || (r.Claims.TryGetValue("typ", out var ty) ? ty as string : null) != "cust" || (r.Claims.TryGetValue("cust", out var cu) ? cu as string : null) != $"{c.PlantCode}/{c.Code}") return null;
         var sub = r.Claims["sub"] as string;
         var u = await db.Users.FirstOrDefaultAsync(x => x.UserId == sub);
         if (u is null || !u.Active || u.CustomerCode != c.Code) return null;
