@@ -9,6 +9,7 @@ import Gcs from './pages/Gcs';
 import Tower from './pages/Tower';
 import Users from './pages/Users';
 import Blankets from './pages/Blankets';
+import { SyncMonitor, Reports, Audit, Activity, Reminders } from './pages/Monitor';
 import { Zones, Position, Misses, Live, Gate } from './pages/PlantViews';
 import PickLists from './pages/PickLists';
 import PdiStatus from './pages/PdiStatus';
@@ -33,12 +34,17 @@ export const TABS: [string, string, string, string[] | undefined, string][] = [
   ['blankets', 'Blanket & sub-inv', 'Blanket orders (SO master) and sub-inventory rules', undefined, 'Stock'],
   ['slips', 'Return slips', 'Empty pallets back from customers', undefined, 'Returns'],
   ['gate', 'Gate inward register', 'Every vehicle bringing pallets in', undefined, 'Returns'],
-  ['live', 'Live transactions', 'Every HHT scan within 10 seconds', undefined, 'Monitor'],
-  ['tower', 'Plant control tower', 'Every plant on one screen', undefined, 'Monitor'],
+  ['reminders', 'Customer reminders', 'Overdue-pallet emails to customers', undefined, 'Returns'],
+  ['live', 'Live transactions', 'Every HHT scan within 10 seconds', ['REPORTS_PLANT', 'REPORTS_ALL'], 'Monitor'],
+  ['tower', 'Plant control tower', 'Every plant on one screen', ['REPORTS_PLANT', 'REPORTS_ALL'], 'Monitor'],
+  ['sync', 'Sync monitor', 'HHT devices, rejected events, EBS integration queue', ['AUDIT_LOG', 'REPORTS_ALL', 'PLANT_USERS_ADMIN'], 'Monitor'],
+  ['reports', 'Reports', 'Excel exports, overdue, tags, daily exception report', ['REPORTS_PLANT', 'REPORTS_ALL'], 'Audit'],
+  ['activity', 'Activity log', 'Every action - web, HHT, external, system', ['AUDIT_LOG', 'REPORTS_ALL', 'PLANT_USERS_ADMIN', 'REPORTS_PLANT'], 'Audit'],
+  ['audit', 'Audit log', 'Changes with old and new values', ['AUDIT_LOG'], 'Audit'],
   ['users', 'Users', 'Users, roles, unlock', ['PLANT_USERS_ADMIN', 'USER_ADMIN', 'INTEGRATION_CONFIG'], 'Admin'],
 ];
 export const canOpen = (me: Me, t: (typeof TABS)[number]) => !t[3] || t[3].some(p => me.perms.includes(p));
-export const VERSION = '2.0.0-alpha.33';
+export const VERSION = '2.0.0-alpha.34';
 
 function readHash(): [string, string | undefined] {
   const [p, a] = location.hash.replace(/^#\/?/, '').split('/');
@@ -118,6 +124,11 @@ export default function App() {
             : page === 'live' ? <Live me={me} />
             : page === 'gate' ? <Gate />
             : page === 'blankets' ? <Blankets me={me} />
+            : page === 'sync' ? <SyncMonitor me={me} />
+            : page === 'reports' ? <Reports me={me} nav={nav} />
+            : page === 'audit' ? <Audit />
+            : page === 'activity' ? <Activity me={me} />
+            : page === 'reminders' ? <Reminders me={me} />
             : page === 'users' && canOpen(me, TABS.find(t => t[0] === 'users')!) ? <Users me={me} />
             : <Dashboard me={me} nav={nav} />}
         </main>

@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.33 (new console: zones, plant position, missed scans, live, gate register, blankets)
+Version 2.0.0-alpha.34 (new console: sync monitor, reports, activity, audit, customer reminders)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
@@ -49,3 +49,11 @@ What's new in 2.0.0-alpha.33
 - New console: Live transactions - every HHT scan within 10 s, pause / resume
 - New console: Gate inward register - today / 7 / 30 / 90 days, GCS-IN queued flag
 - New console: Blanket orders & sub-inventory rules - search, add / edit blanket, add rule
+
+What's new in 2.0.0-alpha.34
+- New console (/app): Sync monitor - devices online / offline / UPDATE needed, block / unblock, rejected events, EBS integration queue + retry
+- New console: Reports - 9 Excel exports, daily exception report, overdue pallets (click opens the timeline), tag stock, tag history
+- New console: Activity log - 7-day tiles, 10 filters, Excel export, by action / user / device
+- New console: Audit log - with search
+- New console: Customer reminders - email status, due / escalations, send now / force all, preview, email log
+- Menus show only what the user's permissions allow (Monitor / Audit need report or audit rights)
