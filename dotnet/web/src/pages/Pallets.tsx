@@ -4,7 +4,7 @@ import { api, Json, fmt, daysSince, n } from '../api';
 import type { Me, Nav } from '../App';
 
 const COLORS: Record<string, string> = {
-  AVAILABLE: 'green', IN_USE: 'blue', LOADED: 'blue', IN_TRANSIT: 'amber', AT_CUSTOMER: 'violet', IN_RETURN: 'violet', RETURNED: 'green',
+  AVAILABLE: 'green', OK: 'green', ACCEPTED: 'green', PDI_OK: 'green', REJECT: 'red', REJECTED: 'red', IN_USE: 'blue', LOADED: 'blue', IN_TRANSIT: 'amber', AT_CUSTOMER: 'violet', IN_RETURN: 'violet', RETURNED: 'green',
   DAMAGED: 'red', UNDER_REPAIR: 'amber', DISCONTINUED: 'grey', LOST: 'red',
 };
 export const STATUSES = Object.keys(COLORS);

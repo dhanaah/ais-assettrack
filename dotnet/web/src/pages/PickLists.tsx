@@ -53,7 +53,7 @@ export default function PickLists({ me, nav }: { me: Me; nav: Nav }) {
       </div>
       {err ? <div className="err">{err}</div> : !rows ? <div className="empty">Loading…</div> : <Table rows={list} rowKey={r => r.picklist_no} empty="No pick lists match" cols={[
         ['Pick list', r => <><b>{r.picklist_no}</b><div className="small muted">{fmt(r.created_at)}</div></>],
-        ['Type', r => <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{statusBadge(r.dispatch_type || 'PALLET_ONLY')}
+        ['Type', r => <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 230 }}>{statusBadge(r.dispatch_type || 'PALLET_ONLY')}
           {r.source === 'BENCH' || (r.ext_ref && r.source !== 'GCS') ? <span className="b blue" title={'Planned & picked on the Dispatch Planning Bench, dispatch ' + (r.ext_ref ?? '')}>BENCH {r.ext_ref}</span> : null}
           {r.load_point === 'YARD' && <span className="b amber" title="Empty return loaded by scanning at the Pallet Yard (HHT)">YARD LOAD</span>}
           {r.gcs_no && <span className="b violet" title={r.source === 'GCS' ? 'Loading sheet opened from the GCS inbox' : 'GCS joined with this Bench trip'}>GCS {r.gcs_no}</span>}
@@ -63,7 +63,7 @@ export default function PickLists({ me, nav }: { me: Me; nav: Nav }) {
         ['Pallets', r => `${r.scanned}/${r.qty}`, 'Scanned / planned'], ['Status', r => statusBadge(r.status)],
         ['SO / invoice', r => <>{r.so_number}{r.invoice_no && <div className="small">{r.invoice_no}</div>}</>],
         ['Challan', r => <>{r.challan_no}{r.ewaybill_no && <div className="small muted" title="E-way bill">{r.ewaybill_no}</div>}</>], ['Vehicle', 'vehicle_no']]}
-        actions={r => <div style={{ display: 'flex', gap: 4 }}>
+        actions={r => <div className="acts">
           {r.status === 'PDI_PENDING' && <Btn onClick={() => nav('pdi', r.picklist_no)}>PDI status</Btn>}
           {r.part_no && <Btn onClick={() => showLpns(r.picklist_no)}>LPNs</Btn>}
           {r.status === 'READY' && can(me, 'CHALLAN_REQUEST') && <Btn primary onClick={() => act(`/picklists/${r.picklist_no}/challan`, {}, load)}>{r.dispatch_type === 'EMPTY_RETURN' ? 'Challan + e-way bill' : r.part_no ? 'Fetch invoice + challan' : 'Challan'}</Btn>}

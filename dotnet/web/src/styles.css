@@ -114,3 +114,7 @@ input:focus, select:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(12
 .toast.e { background: #b91c1c; }
 
 td .btn { padding: 5px 12px; font-size: 13px; box-shadow: none; }
+td { white-space: nowrap; }                       /* data tables scroll sideways instead of breaking codes */
+td .wrap, td.wrap { white-space: normal; }
+h2 .btn { padding: 5px 14px; font-size: 13px; box-shadow: none; }
+.acts { display: flex; gap: 4px; flex-wrap: wrap; max-width: 330px; }
