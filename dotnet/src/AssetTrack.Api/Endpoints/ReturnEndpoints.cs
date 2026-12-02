@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace AssetTrack.Api.Endpoints;
 
 /// <summary>Return slips and the IN-gate register - same routes as the Python server. Developed by RYZ Systems</summary>
+public record DocMatchIn(string customer_code, string text);
+
 public static class ReturnEndpoints
 {
     public static void Map(WebApplication app)
@@ -32,6 +34,51 @@ public static class ReturnEndpoints
 
         g.MapPost("/slips", async (SlipIn body, HttpContext ctx, AuthService auth, Slips slips) =>
             Results.Ok(await slips.Create(body, await auth.Current(ctx), ctx)));
+
+        g.MapPost("/slips/doc-match", async (DocMatchIn body, HttpContext ctx, AuthService auth, DocRead dr) =>
+        {
+            var p = await auth.Current(ctx); p.RequireHht(); p.Require("RETURN_SLIP_B");
+            return Results.Ok(await dr.Match(p.Plant ?? throw new ApiError(400, "Plant user required"), body.customer_code, body.text));
+        });
+
+        g.MapPost("/slips/doc-read", async (HttpContext ctx, AuthService auth, DocRead dr) =>
+        {
+            var p = await auth.Current(ctx); p.RequireHht(); p.Require("RETURN_SLIP_B");
+            var form = await ctx.Request.ReadFormAsync();
+            byte[]? img = null;
+            if (form.Files["file"] is { Length: > 0 and < 8_000_000 } f) { using var ms = new MemoryStream(); await f.CopyToAsync(ms); img = ms.ToArray(); }
+            return Results.Ok(await dr.Read(p.Plant ?? throw new ApiError(400, "Plant user required"), form["customer_code"].ToString(), form["device_text"].ToString(), img));
+        }).DisableAntiforgery();
+
+        g.MapPost("/slips/{no}/doc-photo", async (string no, HttpContext ctx, AppDb db, AuthService auth, IWebHostEnvironment env) =>
+        {
+            var p = await auth.Current(ctx); p.RequireHht(); p.Require("RETURN_SLIP_B");
+            var sl = await db.ReturnSlips.FindAsync(no) ?? throw new ApiError(404, "Slip not found");
+            p.RequirePlant(sl.PlantCode);
+            var f = (await ctx.Request.ReadFormAsync()).Files["file"] ?? throw new ApiError(400, "file required");
+            if (f.Length > 8_000_000) throw new ApiError(400, "Photo too large");
+            var photos = System.Text.Json.JsonSerializer.Deserialize<List<string>>(sl.DocPhotos ?? "[]")!;
+            if (photos.Count >= 10) throw new ApiError(400, "10 photos already kept for this slip");
+            var dir = Path.Combine(env.ContentRootPath, "slip_docs"); Directory.CreateDirectory(dir);
+            var name = $"{System.Text.RegularExpressions.Regex.Replace(no, "[^A-Za-z0-9]+", "_")}_{photos.Count + 1}.jpg";
+            await using (var fs = File.Create(Path.Combine(dir, name))) await f.CopyToAsync(fs);
+            photos.Add(name); sl.DocPhotos = System.Text.Json.JsonSerializer.Serialize(photos);
+            auth.Audit(p, "SLIP_DOC_PHOTO", "slip", no, ctx, sl.PlantCode, newValue: new { file = name, bytes = f.Length });
+            await db.SaveChangesAsync();
+            return Results.Ok(new { ok = true, photos = photos.Count });
+        }).DisableAntiforgery();
+
+        g.MapGet("/slips/{no}/doc-photo/{i:int}", async (string no, int i, HttpContext ctx, AppDb db, AuthService auth, IWebHostEnvironment env) =>
+        {
+            var p = await auth.Current(ctx);
+            var sl = await db.ReturnSlips.FindAsync(no) ?? throw new ApiError(404, "Not found");
+            p.RequirePlant(sl.PlantCode);
+            var photos = System.Text.Json.JsonSerializer.Deserialize<List<string>>(sl.DocPhotos ?? "[]")!;
+            if (i < 1 || i > photos.Count) throw new ApiError(404, "No such photo");
+            var fp = Path.Combine(env.ContentRootPath, "slip_docs", photos[i - 1]);
+            if (!File.Exists(fp)) throw new ApiError(404, "Photo file missing on the server (moved or cleaned up)");
+            return Results.File(await File.ReadAllBytesAsync(fp), "image/jpeg");
+        });
 
         g.MapGet("/gate-entries", async (string? plant, int? days, HttpContext ctx, AppDb db, AuthService auth) =>
         {

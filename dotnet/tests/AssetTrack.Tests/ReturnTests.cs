@@ -541,4 +541,45 @@ public class ReturnTests : IDisposable
         var login = await J(await Send(HttpMethod.Get, "/api/v1/activity?action=LOGIN", hht: false));
         Assert.DoesNotContain("Admin@123", login.GetRawText());          // passwords never stored
     }
+    [Fact]
+    public async Task Customer_document_read_and_photo()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var i = 0;
+            foreach (var (t, n) in new[] { ("F", 5001), ("F", 5002), ("NF", 5003), ("RW", 5004), ("F", 15005) })
+                db.Pallets.Add(new Pallet { PalletNo = $"AIS-AAC-{t}-{n:D5}-009{i++:D4}", HomePlant = "AAC", Status = "AT_CUSTOMER", CustomerCode = "5501", LoadState = "EMPTY" });
+            db.SaveChanges();
+        }
+        var text = "HYUNDAI MOTOR INDIA - RETURNABLE DC No 7781  Date 11-10-2026\nVehicle TN09AB4321\n1  F-5001\n2  F.5OO2\n3  NF 5003\n4  RW-5O04\n5  F 15006\n6  X-99881\nTotal 6 pallets";
+        var m = await J(await Send(HttpMethod.Post, "/api/v1/slips/doc-match", new { customer_code = "5501", text }));
+        var mt = m.GetProperty("matched").EnumerateArray().Select(x => x.GetProperty("ref").GetString()).ToHashSet();
+        Assert.True(mt.SetEquals(["F-05001", "F-05002", "NF-05003", "RW-05004"]), string.Join(",", mt));
+        Assert.Equal(("F-15005", "one digit differs"), (m.GetProperty("probable")[0].GetProperty("ref").GetString(), m.GetProperty("probable")[0].GetProperty("how").GetString()));
+        Assert.Contains("X-99881", string.Join(" ", m.GetProperty("unread").EnumerateArray().Select(x => x.GetString())));
+        Assert.Equal(6, m.GetProperty("stated_total").GetInt32());
+        var form = new MultipartFormDataContent { { new StringContent("5501"), "customer_code" }, { new StringContent(text), "device_text" }, { new ByteArrayContent([0xff, 0xd8, 0x78]), "file", "p.jpg" } };
+        var rq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/slips/doc-read") { Content = form };
+        rq.Headers.Authorization = new("Bearer", tok); rq.Headers.Add("x-plant", "AAC"); rq.Headers.Add("x-device", "HHT"); rq.Headers.Add("x-device-id", "GATE-01");
+        var rd = await J(await c.SendAsync(rq));
+        Assert.Equal((6, 4, false), (rd.GetProperty("stated_total").GetInt32(), rd.GetProperty("matched").GetArrayLength(), rd.GetProperty("ai").GetBoolean()));
+        var t2 = await J(await Send(HttpMethod.Post, "/api/v1/slips/doc-match", new { customer_code = "5501", text = "Returnable DC 7790\nF - 2\nRW : 1 NOS\n" }));
+        Assert.Equal(("types", 3, 0), (t2.GetProperty("doc_kind").GetString(), t2.GetProperty("stated_total").GetInt32(), t2.GetProperty("unread").GetArrayLength()));
+        var t3 = await J(await Send(HttpMethod.Post, "/api/v1/slips/doc-match", new { customer_code = "5501", text = "Empty pallets returned\nNo of pallets - 5\nDC 7791" }));
+        Assert.Equal(("total", 5), (t3.GetProperty("doc_kind").GetString(), t3.GetProperty("stated_total").GetInt32()));
+        // Option B slip with the text read on the HHT offline: matched on the server; photo kept and viewable
+        var sl = await J(await Send(HttpMethod.Post, "/api/v1/slips", new { customer_code = "5501", mode = "B2", declared_qty = 6, doc_photo_count = 1, vehicle_no = "TN09AB4321", doc_text = text }));
+        var no = sl.GetProperty("slip_no").GetString()!;
+        Assert.Equal((6, 6), (sl.GetProperty("doc_read_qty").GetInt32(), sl.GetProperty("doc_total").GetInt32()));
+        var pf = new MultipartFormDataContent { { new ByteArrayContent([0xff, 0xd8, 0xff, 0x20]), "file", "doc.jpg" } };
+        var pr = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/slips/{no}/doc-photo") { Content = pf };
+        pr.Headers.Authorization = new("Bearer", tok); pr.Headers.Add("x-plant", "AAC"); pr.Headers.Add("x-device", "HHT"); pr.Headers.Add("x-device-id", "GATE-01");
+        Assert.Equal(1, (await J(await c.SendAsync(pr))).GetProperty("photos").GetInt32());
+        var ph = await Send(HttpMethod.Get, $"/api/v1/slips/{no}/doc-photo/1", hht: false);
+        Assert.Equal(0xff, (await ph.Content.ReadAsByteArrayAsync())[0]);
+        var d = await J(await Send(HttpMethod.Get, $"/api/v1/slips/{no}", hht: false));
+        Assert.Equal(5, d.GetProperty("doc").GetProperty("on_doc_not_received").GetArrayLength());
+    }
 }

@@ -19,7 +19,7 @@ public record CloseIn(string? supervisor_pin = null, string? remarks = null);
 /// pallets scanned at the pallet yard), gate-in of an Option A slip (signed QR) or of another AIS plant's challan, the IN-gate
 /// register with one GCS inward per vehicle, slip close (short / exceptions need the supervisor PIN) and exception resolve.
 /// Developed by RYZ Systems</summary>
-public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOptions opt, GcsApply apply)
+public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOptions opt, GcsApply apply, IServiceProvider sp)
 {
     public async Task<string> DocNumber(string plant, string kind) => $"{plant}-{kind}-{await db.NextSeq($"{plant}:{kind}"):D6}";
 
@@ -125,6 +125,17 @@ public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOpti
             DeclaredQty = declared.Value, Status = "PENDING_VERIFICATION",
         };
         var warnings = new List<string>();
+        if (body.doc_text is { Length: > 0 } && body.doc_pallets is not { Count: > 0 })     // read offline on the HHT: match now on the server
+        {
+            var dm = await sp.GetRequiredService<DocRead>().Match(p.Plant, cust.Code, body.doc_text);
+            static IEnumerable<string> Pn(object? l) => ((IEnumerable<object>)l!).Select(x => (string)x.GetType().GetProperty("pallet_no")!.GetValue(x)!);
+            body = body with
+            {
+                doc_pallets = Pn(dm["matched"]).Concat(Pn(dm["probable"])).ToList(), doc_unread = (List<string>)dm["unread"]!, doc_read_qty = body.doc_read_qty ?? (int)dm["read"]!,
+                doc_types = body.doc_types is { Count: > 0 } ? body.doc_types : ((IEnumerable<object>)dm["type_counts"]!).ToDictionary(x => (string)x.GetType().GetProperty("type")!.GetValue(x)!, x => (int)x.GetType().GetProperty("doc_qty")!.GetValue(x)!),
+                doc_total = body.doc_total ?? (int?)dm["stated_total"],
+            };
+        }
         if (body.doc_pallets is { Count: > 0 } || body.doc_text != null || body.doc_types is { Count: > 0 } || body.doc_total != null)
         {
             var cand = (body.doc_pallets ?? []).Distinct().ToList();

@@ -40,6 +40,7 @@ builder.Services.AddScoped<AssetTrack.Api.Parts.PickLists>();
 builder.Services.AddScoped<AssetTrack.Api.Reports.ReportService>();
 builder.Services.AddScoped<AssetTrack.Api.Reports.Reminders>();
 builder.Services.AddScoped<AssetTrack.Api.Parts.MasterIo>();
+builder.Services.AddScoped<AssetTrack.Api.Returns.DocRead>();
 builder.Services.AddHostedService<AssetTrack.Api.Integration.RetryJob>();
 builder.Services.AddHttpClient("ebs");
 builder.Services.AddScoped<AssetTrack.Api.Documents.PdiSheetPdf>();
@@ -88,7 +89,7 @@ app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.25";
+    public const string Version = "2.0.0-alpha.26";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>
