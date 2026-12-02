@@ -27,14 +27,16 @@ if errorlevel 1 (
   echo       installing .NET 10 SDK - please wait ...
   "%T%\sdk.exe" /install /quiet /norestart || (echo SDK install failed & pause & exit /b 1)
 ) else (echo       SDK already installed)
-dotnet --list-runtimes 2>nul | findstr /c:"Microsoft.AspNetCore.App 10." >nul
-reg query "HKLM\SOFTWARE\Microsoft\IIS Extensions\IIS AspNetCore Module V2" >nul 2>&1
-if errorlevel 1 (
+REM install the .NET 10 Hosting Bundle once, even when an older .NET hosting module is already on the server (other IIS apps keep theirs)
+if not exist "%ProgramData%\AIS_AssetTrack\hosting10.done" (
   echo       downloading .NET 10 Hosting Bundle ...
   powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://aka.ms/dotnet/10.0/dotnet-hosting-win.exe' -OutFile '%T%\hosting.exe'" || goto :neterr
   echo       installing .NET 10 Hosting Bundle - please wait ...
   "%T%\hosting.exe" /install /quiet /norestart || (echo Hosting Bundle install failed & pause & exit /b 1)
+  echo       restarting IIS once so it loads the new module - every IIS site pauses for a few seconds
   iisreset >nul
+  if not exist "%ProgramData%\AIS_AssetTrack" mkdir "%ProgramData%\AIS_AssetTrack"
+  echo done> "%ProgramData%\AIS_AssetTrack\hosting10.done"
 ) else (echo       Hosting Bundle already installed)
 
 echo.
