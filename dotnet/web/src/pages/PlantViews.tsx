@@ -8,7 +8,7 @@ import { Table, Btn } from '../ui';
 /** Plant picker: plant users are fixed to their plant; central users choose. */
 function usePlant(me: Me, allowAll = false): [string, React.ReactNode] {
   const [plants, setPlants] = useState<Json[]>([]); const [pl, setPl] = useState(me.plant ?? '');
-  useEffect(() => { if (!me.plant) api<Json[]>('/plants').then(setPlants).catch(() => {}); }, [me.plant]);
+  useEffect(() => { if (!me.plant) api<Json[]>('/plants').then(p => { setPlants(p); if (!allowAll) setPl(x => x || p[0]?.code || ''); }).catch(() => {}); }, [me.plant, allowAll]);   // central users start on the first plant
   const el = me.plant ? null : <label className="f">Plant<select value={pl} onChange={e => setPl(e.target.value)}><option value="">{allowAll ? 'All plants' : '— select —'}</option>{plants.map(p => <option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}</select></label>;
   return [pl, el];
 }

@@ -16,7 +16,7 @@ export function Table({ cols, rows, actions, empty = 'Nothing to show', onRow, r
     </tr>)}</tbody>
   </table></div>;
 }
-const fmtCell = (v: unknown, f: string) => v === null || v === undefined ? '' : /(_at|_ts|^ts|_date)$/.test(f) ? fmt(String(v)) : typeof v === 'boolean' ? (v ? '✓' : '') : String(v);
+const fmtCell = (v: unknown, f: string) => v === null || v === undefined ? '' : /(_at|_ts|^ts|_date|_seen|_login|^created|^closed)$/.test(f) ? fmt(String(v)) : typeof v === 'boolean' ? (v ? '✓' : '') : String(v);
 
 /** EBS sub-inventory transfers - each confirmed twice (EBS accepted + on-hand verified). */
 export const TxnTable = ({ rows }: { rows: Json[] }) => <Table rows={rows} empty="No EBS transfers" cols={[
