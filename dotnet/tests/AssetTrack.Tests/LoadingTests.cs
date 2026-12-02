@@ -82,7 +82,7 @@ public class LoadingTests : IDisposable
             "GATE_PASS_NUMBER,VEHICLE_NUM,CUSTOMER_NAME,INVOICE_NO,ITEM_CODE,LINE_QUANTITY,LPN_NUMBER\n" +
             "FGCHN2627/70,TN01AB1234,ACME LTD,8001,P1,45,RW-1.P1026000001\nFGCHN2627/70,TN01AB1234,ACME LTD,8001,P1,45,RW-2.P1026000002\n")), "file", "g.csv" },
             { new StringContent("AAC"), "plant" } };
-        var up = new HttpRequestMessage(HttpMethod.Post, "/api/v1/gcs-inbox/upload") { Content = form }; up.Headers.Authorization = new("Bearer", tok);
+        var up = new HttpRequestMessage(HttpMethod.Post, "/api/v1/integrations/gcs-inbox/upload") { Content = form }; up.Headers.Authorization = new("Bearer", tok);
         (await c.SendAsync(up)).EnsureSuccessStatusCode();
         const string no = "GCS-AAC-FGCHN262770";
 

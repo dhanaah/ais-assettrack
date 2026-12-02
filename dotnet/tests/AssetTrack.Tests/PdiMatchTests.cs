@@ -48,7 +48,7 @@ public class PdiMatchTests : IDisposable
     async Task Upload(string csv)
     {
         var form = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "file", "g.csv" }, { new StringContent("AAC"), "plant" } };
-        var r = new HttpRequestMessage(HttpMethod.Post, "/api/v1/gcs-inbox/upload") { Content = form }; r.Headers.Authorization = new("Bearer", tok);
+        var r = new HttpRequestMessage(HttpMethod.Post, "/api/v1/integrations/gcs-inbox/upload") { Content = form }; r.Headers.Authorization = new("Bearer", tok);
         (await c.SendAsync(r)).EnsureSuccessStatusCode();
     }
     async Task<JsonElement> Get(string url) { var r = new HttpRequestMessage(HttpMethod.Get, url); r.Headers.Authorization = new("Bearer", tok); return await J(await c.SendAsync(r)); }

@@ -85,11 +85,12 @@ ReminderEndpoints.Map(app);
 MasterIoEndpoints.Map(app);
 ExternalEndpoints.Map(app);
 ActivityEndpoints.Map(app);
+HhtEndpoints.Map(app);
 app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.26";
+    public const string Version = "2.0.0-alpha.27";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>

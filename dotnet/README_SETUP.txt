@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.26 (return-slip document reading, optional AI reading, document photos)
+Version 2.0.0-alpha.27 (HHT reference pull, sync monitor, device block, supervisor PIN, app update, setup QR page; integration routes at /integrations)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:

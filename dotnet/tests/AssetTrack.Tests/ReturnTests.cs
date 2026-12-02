@@ -582,4 +582,34 @@ public class ReturnTests : IDisposable
         var d = await J(await Send(HttpMethod.Get, $"/api/v1/slips/{no}", hht: false));
         Assert.Equal(5, d.GetProperty("doc").GetProperty("on_doc_not_received").GetArrayLength());
     }
+    [Fact]
+    public async Task Hht_pull_monitor_pin_and_setup()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00101-0000101", HomePlant = "AAC", Status = "AVAILABLE", LocationPlant = "AAC" });
+            db.Lpns.Add(new Lpn { LpnNo = "PL1", PlantCode = "AAC", PartNo = "FG.1", Qty = 4 });
+            db.Transporters.Add(new Transporter { Code = "ARC", Name = "ARC", PlantCodes = "AAC", Vehicles = "TN87D2115" });
+            db.SaveChanges();
+        }
+        var r = new HttpRequestMessage(HttpMethod.Get, "/api/v1/sync/pull"); r.Headers.Authorization = new("Bearer", tok); r.Headers.Add("x-plant", "AAC"); r.Headers.Add("x-app-version", "0.1.0");
+        Assert.Equal((HttpStatusCode)426, (await c.SendAsync(r)).StatusCode);
+        r = new HttpRequestMessage(HttpMethod.Get, "/api/v1/sync/pull"); r.Headers.Authorization = new("Bearer", tok); r.Headers.Add("x-plant", "AAC"); r.Headers.Add("x-app-version", "9.9.9");
+        var pull = await J(await c.SendAsync(r));
+        Assert.True(pull.GetProperty("full").GetBoolean());
+        Assert.Equal((1, 1, "TN87D2115"), (pull.GetProperty("pallets").GetArrayLength(), pull.GetProperty("lpns").GetArrayLength(), pull.GetProperty("vehicles")[0].GetString()));
+        Assert.Equal("AAC", pull.GetProperty("plant").GetProperty("code").GetString());
+        await Send(HttpMethod.Post, "/api/v1/sync/push", new { events = new[] { Ev("hb1", "HEARTBEAT", new { pending = 3 }) } });
+        var mon = await J(await Send(HttpMethod.Get, "/api/v1/sync/monitor", hht: false));
+        Assert.Equal(3, mon.GetProperty("devices")[0].GetProperty("pending").GetInt32());
+        Assert.True((await J(await Send(HttpMethod.Post, "/api/v1/sync/devices/YARD-01/block", hht: false))).GetProperty("blocked").GetBoolean());
+        Assert.Contains("blocked", (await J(await Send(HttpMethod.Post, "/api/v1/sync/push", new { events = new[] { Ev("hb2", "HEARTBEAT", new { pending = 0 }) } }))).GetProperty("results")[0].GetProperty("result").GetString());
+        Assert.Contains("too simple", (await J(await Send(HttpMethod.Post, "/api/v1/auth/set-pin", new { pin = "123456" }, hht: false))).GetProperty("detail").GetString());
+        Assert.True((await J(await Send(HttpMethod.Post, "/api/v1/auth/set-pin", new { pin = "739152" }, hht: false))).GetProperty("ok").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await J(await c.GetAsync("/api/v1/app/latest"))).GetProperty("version").ValueKind);
+        Assert.Contains("Scan server QR", await (await c.GetAsync("/hht-setup")).Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsync("/api/v1/jobs/retry", null)).StatusCode);      // test client = the server PC itself
+    }
 }

@@ -67,16 +67,16 @@ public class GcsInboxTests : IDisposable
     public async Task Plant_folder_pull_reads_good_file_and_keeps_bad_one()
     {
         await Admin();
-        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/v1/gcs-inbox/plant", new { plant = "AAC", gcs_enabled = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, "/api/v1/gcs-inbox/plant", new { plant = "AAC", gcs_enabled = true, gcs_folder = "/oracle/chn/GCS" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/v1/integrations/gcs-inbox/plant", new { plant = "AAC", gcs_enabled = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, "/api/v1/integrations/gcs-inbox/plant", new { plant = "AAC", gcs_enabled = true, gcs_folder = "/oracle/chn/GCS" })).StatusCode);
         FakeSource.DoneNames.Clear();
         FakeSource.Files = [("/oracle/chn/GCS/good.csv", File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", "FGCHN2627_9671.csv"))),
                             ("/oracle/chn/GCS/bad.json", Encoding.UTF8.GetBytes("{ not json")), ("/oracle/chn/GCS/readme.doc", [1])];
-        var r = await J(await Send(HttpMethod.Post, "/api/v1/gcs-inbox/pull"));
+        var r = await J(await Send(HttpMethod.Post, "/api/v1/integrations/gcs-inbox/pull"));
         Assert.Equal(2, r.GetProperty("files").GetInt32());                        // .doc not in the pattern
         Assert.Equal(1, r.GetProperty("created").GetInt32());
         Assert.Equal(["/oracle/chn/GCS/good.csv"], FakeSource.DoneNames);         // bad file stays on the FTP
-        var st = await J(await Send(HttpMethod.Get, "/api/v1/gcs-inbox"));
+        var st = await J(await Send(HttpMethod.Get, "/api/v1/integrations/gcs-inbox"));
         Assert.Contains("bad.json", st.GetProperty("plants")[0].GetProperty("status").GetProperty("last_error").GetString());
     }
 

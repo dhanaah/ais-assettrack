@@ -11,7 +11,7 @@ public static class BenchEndpoints
     public static void Map(WebApplication app)
     {
         var g = app.MapGroup("/api/v1");
-        foreach (var path in new[] { "/dispatch-bench", "/hmil-bench" })
+        foreach (var path in new[] { "/integrations/dispatch-bench", "/integrations/hmil-bench" })
         {
             g.MapGet(path, async (HttpContext ctx, AppDb db, AuthService auth, BenchPull pull) =>
             {
@@ -60,7 +60,7 @@ public static class BenchEndpoints
             });
         }
 
-        g.MapPost("/dispatch-bench/test-sql", async (HttpContext ctx, AuthService auth, AppDb db, BenchPull pull) =>
+        g.MapPost("/integrations/dispatch-bench/test-sql", async (HttpContext ctx, AuthService auth, AppDb db, BenchPull pull) =>
         {
             var p = await auth.Current(ctx); p.Require("INTEGRATION_CONFIG");
             try { return Results.Ok(await new BenchSql(await BenchCfg.Load(db), pull.AppSqlConn).Test()); }

@@ -64,7 +64,7 @@ public class GcsTests : IDisposable
     async Task<JsonElement> Upload(string name, byte[] data)
     {
         var form = new MultipartFormDataContent { { new ByteArrayContent(data), "file", name }, { new StringContent("AAC"), "plant" } };
-        var r = new HttpRequestMessage(HttpMethod.Post, "/api/v1/gcs-inbox/upload") { Content = form };
+        var r = new HttpRequestMessage(HttpMethod.Post, "/api/v1/integrations/gcs-inbox/upload") { Content = form };
         r.Headers.Authorization = new("Bearer", tok);
         return await J(await c.SendAsync(r));
     }

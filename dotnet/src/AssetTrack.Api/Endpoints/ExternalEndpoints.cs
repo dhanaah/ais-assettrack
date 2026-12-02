@@ -140,6 +140,8 @@ public static class ExternalEndpoints
     }
     static int[] Ports(IConfiguration conf) => ((conf["AssetTrack:ServerPorts"] ?? Environment.GetEnvironmentVariable("PALLET_SERVER_PORTS") ?? "").Replace(';', ',').Split(',')
         .Select(x => int.TryParse(x.Trim(), out var n) ? n : 0).Where(n => n > 0).ToArray()) is { Length: > 0 } p ? p : [80, 8001, 8002, 8003];
+    public static List<string> LanAddressesPublic(IConfiguration c) => LanAddresses(c);
+    public static int[] PortsPublic(IConfiguration c) => Ports(c);
     static string B64Url(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static void Map(WebApplication app)

@@ -15,7 +15,7 @@ public static class GcsEndpoints
     {
         var g = app.MapGroup("/api/v1");
 
-        g.MapPost("/gcs-inbox/upload", async (HttpContext ctx, AppDb db, AuthService auth, GcsApply gcs) =>
+        g.MapPost("/integrations/gcs-inbox/upload", async (HttpContext ctx, AppDb db, AuthService auth, GcsApply gcs) =>
         {
             var p = await auth.Current(ctx);
             if (!(p.Has("INTEGRATION_CONFIG") || p.Has("LOGISTICS_APPROVE") || p.Has("CHALLAN_REQUEST"))) throw new ApiError(403, "Not allowed");
@@ -41,7 +41,7 @@ public static class GcsEndpoints
             return Results.Ok(new { created = outp["created"], updated = outp["updated"], skipped = outp["skipped"], cancelled = outp["cancelled"], gcs = list });
         }).DisableAntiforgery();
 
-        g.MapGet("/gcs-inbox", async (HttpContext ctx, AppDb db, AuthService auth) =>
+        g.MapGet("/integrations/gcs-inbox", async (HttpContext ctx, AppDb db, AuthService auth) =>
         {
             var p = await auth.Current(ctx);
             if (!(p.Has("INTEGRATION_CONFIG") || p.Has("REPORTS_ALL") || p.Has("LOGISTICS_APPROVE"))) throw new ApiError(403, "Not allowed");
@@ -63,7 +63,7 @@ public static class GcsEndpoints
             return Results.Ok(new { settings, status = GcsInbox.State, plants });
         });
 
-        g.MapPost("/gcs-inbox", async (System.Text.Json.JsonElement body, HttpContext ctx, AppDb db, AuthService auth) =>
+        g.MapPost("/integrations/gcs-inbox", async (System.Text.Json.JsonElement body, HttpContext ctx, AppDb db, AuthService auth) =>
         {
             var p = await auth.Current(ctx); p.Require("INTEGRATION_CONFIG");
             foreach (var k in GcsCfg.Keys)
@@ -83,7 +83,7 @@ public static class GcsEndpoints
             return Results.Ok(new { ok = true });
         });
 
-        g.MapPost("/gcs-inbox/plant", async (PlantFtpIn body, HttpContext ctx, AppDb db, AuthService auth) =>
+        g.MapPost("/integrations/gcs-inbox/plant", async (PlantFtpIn body, HttpContext ctx, AppDb db, AuthService auth) =>
         {
             var p = await auth.Current(ctx); p.Require("INTEGRATION_CONFIG");
             var pl = await db.Plants.FindAsync(body.plant.ToUpperInvariant()) ?? throw new ApiError(404, "Unknown plant");
@@ -98,7 +98,7 @@ public static class GcsEndpoints
             return Results.Ok(new { ok = true });
         });
 
-        g.MapPost("/gcs-inbox/pull", async (string? plant, HttpContext ctx, AppDb db, AuthService auth, GcsInbox inbox) =>
+        g.MapPost("/integrations/gcs-inbox/pull", async (string? plant, HttpContext ctx, AppDb db, AuthService auth, GcsInbox inbox) =>
         {
             var p = await auth.Current(ctx); p.Require("INTEGRATION_CONFIG");
             Dictionary<string, object?> res;
