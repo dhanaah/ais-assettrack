@@ -8,6 +8,8 @@ import Search from './Search';
 import Gcs from './pages/Gcs';
 import Tower from './pages/Tower';
 import Users from './pages/Users';
+import Blankets from './pages/Blankets';
+import { Zones, Position, Misses, Live, Gate } from './pages/PlantViews';
 import PickLists from './pages/PickLists';
 import PdiStatus from './pages/PdiStatus';
 import Stock from './pages/Stock';
@@ -16,21 +18,27 @@ import Slips from './pages/Slips';
 export type Me = { user_id: string; name: string; plant: string | null; roles: string[]; perms: string[]; must_change_pw: boolean; picklist_source?: string };
 export const can = (me: Me, ...p: string[]) => p.some(x => me.perms.includes(x));
 export type Nav = (page: string, arg?: string) => void;
-// [page, label, hint, permissions (any one opens the tab; none = everyone)]
-const TABS: [string, string, string, string[]?][] = [
-  ['dash', 'Dashboard', 'Pallet position, customer holding and live activity'],
-  ['gcs', 'GCS inbox · PDI match', 'Open GCS with Bench trip, PDI result and loading', ['INTEGRATION_CONFIG', 'REPORTS_ALL', 'LOGISTICS_APPROVE', 'CHALLAN_REQUEST', 'PDI_CHECK', 'REPORTS_PLANT']],
-  ['picklists', 'Pick lists', 'Bench / GCS / empty-return pick lists, challan, approval, documents'],
-  ['pdi', 'PDI status', 'QA results per LPN and the EBS transfers'],
-  ['pallets', 'Pallets', 'Find any pallet - click one to see its timeline'],
-  ['timeline', 'Pallet timeline', 'Every movement of one pallet, newest first'],
-  ['stock', 'WMS stock & LPN', 'Stock age, upload, reservations, LPN search'],
-  ['slips', 'Return slips', 'Empty pallets back from customers'],
-  ['tower', 'Plant control tower', 'Every plant on one screen'],
-  ['users', 'Users', 'Users, roles, unlock', ['PLANT_USERS_ADMIN', 'USER_ADMIN', 'INTEGRATION_CONFIG']],
+// [page, label, hint, permissions (any one opens the page; none = everyone), menu group]
+export const TABS: [string, string, string, string[] | undefined, string][] = [
+  ['dash', 'Dashboard', 'Pallet position, customer holding and live activity', undefined, 'Dashboard'],
+  ['gcs', 'GCS inbox · PDI match', 'Open GCS with Bench trip, PDI result and loading', ['INTEGRATION_CONFIG', 'REPORTS_ALL', 'LOGISTICS_APPROVE', 'CHALLAN_REQUEST', 'PDI_CHECK', 'REPORTS_PLANT'], 'Dispatch'],
+  ['picklists', 'Pick lists', 'Bench / GCS / empty-return pick lists, challan, approval, documents', undefined, 'Dispatch'],
+  ['pdi', 'PDI status', 'QA results per LPN and the EBS transfers', undefined, 'Dispatch'],
+  ['pallets', 'Pallets', 'Find any pallet - click one to see its timeline', undefined, 'Pallets'],
+  ['timeline', 'Pallet timeline', 'Every movement of one pallet, newest first', undefined, 'Pallets'],
+  ['zones', 'Zones (in plant)', 'Loaded / empty pallets per zone of a plant', undefined, 'Pallets'],
+  ['position', 'Plant position', 'Where are our pallets - home, other plants, customers', undefined, 'Pallets'],
+  ['misses', 'Missed scans', 'Skipped scan points and who should have scanned', undefined, 'Pallets'],
+  ['stock', 'WMS stock & LPN', 'Stock age, upload, reservations, LPN search', undefined, 'Stock'],
+  ['blankets', 'Blanket & sub-inv', 'Blanket orders (SO master) and sub-inventory rules', undefined, 'Stock'],
+  ['slips', 'Return slips', 'Empty pallets back from customers', undefined, 'Returns'],
+  ['gate', 'Gate inward register', 'Every vehicle bringing pallets in', undefined, 'Returns'],
+  ['live', 'Live transactions', 'Every HHT scan within 10 seconds', undefined, 'Monitor'],
+  ['tower', 'Plant control tower', 'Every plant on one screen', undefined, 'Monitor'],
+  ['users', 'Users', 'Users, roles, unlock', ['PLANT_USERS_ADMIN', 'USER_ADMIN', 'INTEGRATION_CONFIG'], 'Admin'],
 ];
 export const canOpen = (me: Me, t: (typeof TABS)[number]) => !t[3] || t[3].some(p => me.perms.includes(p));
-export const VERSION = '2.0.0-alpha.32';
+export const VERSION = '2.0.0-alpha.33';
 
 function readHash(): [string, string | undefined] {
   const [p, a] = location.hash.replace(/^#\/?/, '').split('/');
@@ -93,9 +101,7 @@ export default function App() {
       </header>
 
       {!authed ? <Login onDone={() => setAuthed(true)} /> : me?.must_change_pw ? <ChangePw onDone={() => api<Me>('/auth/me').then(setMe)} /> : <>
-        <nav className="tabs">
-          {TABS.filter(t => me && canOpen(me, t)).map(([k, l, h]) => <button key={k} className={'tab' + (page === k ? ' on' : '')} title={h} onClick={() => nav(k)}>{l}</button>)}
-        </nav>
+        {me && <Menu me={me} page={page} nav={nav} />}
         <main>
           {!me ? <div className="empty">Loading…</div>
             : page === 'pallets' ? <Pallets key={arg ?? ''} me={me} nav={nav} status={arg} />
@@ -106,6 +112,12 @@ export default function App() {
             : page === 'pdi' ? <PdiStatus me={me} nav={nav} picklist={arg} />
             : page === 'stock' ? <Stock me={me} />
             : page === 'slips' ? <Slips me={me} />
+            : page === 'zones' ? <Zones me={me} />
+            : page === 'position' ? <Position me={me} />
+            : page === 'misses' ? <Misses me={me} />
+            : page === 'live' ? <Live me={me} />
+            : page === 'gate' ? <Gate />
+            : page === 'blankets' ? <Blankets me={me} />
             : page === 'users' && canOpen(me, TABS.find(t => t[0] === 'users')!) ? <Users me={me} />
             : <Dashboard me={me} nav={nav} />}
         </main>
@@ -159,4 +171,22 @@ function ChangePw({ onDone }: { onDone: () => void }) {
       <button className="btn" disabled={!o || !a}>Save new password</button>
     </form>
   </div>;
+}
+
+/** Menu bar: one button per group; groups with several pages open a list. */
+function Menu({ me, page, nav }: { me: Me; page: string; nav: Nav }) {
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { const f = () => setOpen(null); addEventListener('click', f); return () => removeEventListener('click', f); }, []);
+  const groups = new Map<string, (typeof TABS)[number][]>();
+  TABS.filter(t => canOpen(me, t)).forEach(t => groups.set(t[4], [...(groups.get(t[4]) ?? []), t]));
+  return <nav className="tabs">{[...groups].map(([g, items]) => {
+    const cur = items.find(t => t[0] === page);
+    if (items.length === 1) return <button key={g} className={'tab' + (cur ? ' on' : '')} title={items[0][2]} onClick={() => nav(items[0][0])}>{items[0][1]}</button>;
+    return <div key={g} style={{ position: 'relative' }}>
+      <button className={'tab' + (cur ? ' on' : '')} onClick={e => { e.stopPropagation(); setOpen(open === g ? null : g); }}>{cur ? `${g} · ${cur[1]}` : g} ▾</button>
+      {open === g && <div className="menu" style={{ left: 0, right: 'auto', top: 42, zIndex: 30 }}>
+        {items.map(([k, l, h]) => <button key={k} title={h} onClick={() => { nav(k); setOpen(null); }} style={k === page ? { fontWeight: 700 } : undefined}>{l}<div className="small muted" style={{ fontWeight: 400 }}>{h}</div></button>)}
+      </div>}
+    </div>;
+  })}</nav>;
 }

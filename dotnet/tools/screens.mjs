@@ -23,11 +23,13 @@ for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['pick
   await pg.screenshot({ path: `${out}/web_${String(n++).padStart(2, '0')}_${name}.png` });
 }
 // new React console (Phase 4)
+await pg.goto(base + '/app/#/pallets'); await pg.waitForTimeout(1500); await pg.locator('nav.tabs button', { hasText: 'Pallets' }).first().click(); await pg.waitForTimeout(500);
+await pg.screenshot({ path: `${out}/new_menu.png` });
 await pg.goto(base + '/app/#/slips'); await pg.waitForTimeout(2000); await pg.locator('tr.click').first().click().catch(() => {}); await pg.waitForTimeout(1000);
 await pg.screenshot({ path: `${out}/new_slip_lines.png` });
 await pg.goto(base + '/app/#/gcs'); await pg.waitForTimeout(2500); await pg.locator('tr.click').first().click().catch(() => {}); await pg.waitForTimeout(800);
 await pg.screenshot({ path: `${out}/new_gcs_cards.png` });
-for (const [key, name] of [['dash', 'dashboard'], ['gcs', 'gcs_pdi_match'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline'], ['picklists', 'pick_lists'], ['pdi/PL-AAC-30017', 'pdi_status'], ['stock', 'wms_stock'], ['slips', 'return_slips'], ['tower', 'plant_control_tower'], ['users', 'users']]) {
+for (const [key, name] of [['dash', 'dashboard'], ['gcs', 'gcs_pdi_match'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline'], ['picklists', 'pick_lists'], ['pdi/PL-AAC-30017', 'pdi_status'], ['stock', 'wms_stock'], ['slips', 'return_slips'], ['zones', 'zones'], ['position', 'plant_position'], ['misses', 'missed_scans'], ['live', 'live'], ['gate', 'gate_register'], ['blankets', 'blankets'], ['tower', 'plant_control_tower'], ['users', 'users']]) {
   await pg.goto(base + '/app/#/' + key); await pg.waitForTimeout(2000);
   await pg.screenshot({ path: `${out}/new_${name}.png` });
 }

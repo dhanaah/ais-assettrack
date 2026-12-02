@@ -56,6 +56,15 @@ public static class DemoData
         db.ReturnSlips.Add(new ReturnSlip { SlipNo = "RO-AAC-000107", PlantCode = "AAC", CustomerCode = "HMIL", Mode = "B2", VehicleNo = "TN87F1098", DeclaredQty = 12, Status = "CLOSED", CreatedAt = now.AddDays(-2), ClosedAt = now.AddDays(-2).AddHours(3) });
         for (var i = 0; i < 6; i++)
             db.ReturnSlipLines.Add(new ReturnSlipLine { SlipNo = "RS-AAC-000431", PalletNo = $"AIS-AAC-RW-{4230 + i:D7}", Declared = i != 5, Received = i != 4, Exception = i == 4 ? "SHORT" : i == 5 ? "NOT_DECLARED" : null });
+        // zones, missed scans, gate register, blankets
+        string[] zones = ["YARD", "PRODUCTION", "FGWH", "PACKING", "MAIN_DISPATCH"];
+        foreach (var x in db.Pallets.Local.Where(x => x.Status == "AVAILABLE" || x.Status == "DAMAGED")) x.Zone = zones[Math.Abs(x.PalletNo.GetHashCode()) % zones.Length];
+        db.ScanMisses.Add(new ScanMiss { Ts = now.AddHours(-2), PlantCode = "AAC", PalletNo = "AIS-AAC-RW-0004207", DetectedAt = "OUT_GATE", MissedPoint = "DOCK_SCAN", FoundStatus = "ALLOCATED", Action = "AUTO_CORRECTED", Message = "Pallet reached the OUT gate without the dock scan - dock scan recorded now", UserId = "sec.out1", ResponsibleRole = "FGWH" });
+        db.ScanMisses.Add(new ScanMiss { Ts = now.AddHours(-6), PlantCode = "AAC", PalletNo = "AIS-AAC-RW-0004214", DetectedAt = "PRODUCTION", MissedPoint = "YARD_ISSUE", FoundStatus = "AVAILABLE", Action = "BLOCKED", Message = "Pallet not issued from the Pallet Yard", UserId = "prod.l2", ResponsibleRole = "YARD" });
+        db.GateEntries.Add(new GateEntry { EntryNo = "GE-AAC-00512", PlantCode = "AAC", Kind = "SLIP_A", RefNo = "RS-AAC-000431", FromParty = "RNAIPL", VehicleNo = "TN09BK4410", Qty = 6, CreatedBy = "sec.in1", CreatedAt = now.AddHours(-5) });
+        db.GateEntries.Add(new GateEntry { EntryNo = "GE-AAC-00511", PlantCode = "AAC", Kind = "CHALLAN", RefNo = "CH-ASP-2627-01120", FromParty = "ASP", VehicleNo = "MH12QT0981", Qty = 30, GcsInNo = "GIN2627/0883", CreatedBy = "sec.in1", CreatedAt = now.AddDays(-1) });
+        db.BlanketOrders.Add(new BlanketOrder { PlantCode = "AAC", CustomerCode = "HMIL", PartNo = "FG.4410-W", CustomerPartNo = "86110-K2000", BlanketNo = "BL-26-0091", PoNumber = "PO-77120", ScheduleQty = 4800, ReleasedQty = 3120, ValidFrom = now.Date.AddMonths(-2), ValidTo = now.Date.AddMonths(4) });
+        db.BlanketOrders.Add(new BlanketOrder { PlantCode = "AAC", CustomerCode = "RNAIPL", PartNo = "FG.5120-B", CustomerPartNo = "727000-5RA", BlanketNo = "BL-26-0102", PoNumber = "4500912", ScheduleQty = 2400, ReleasedQty = 2400, ValidFrom = now.Date.AddMonths(-1), ValidTo = now.Date.AddMonths(5) });
         void U(string id, string name, string? plant, string role, bool locked = false, string? cust = null) =>
             db.Users.Add(new User { UserId = id, FullName = name, PlantCode = plant, CustomerCode = cust, PasswordHash = AuthHash, MustChangePw = false, LastLogin = now.AddHours(-new Random(id.Length).Next(2, 60)),
                 LockedUntil = locked ? now.AddMinutes(30) : null, Roles = [new UserRole { RoleCode = role }] });

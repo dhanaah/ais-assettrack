@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.32 (new console: pick lists, PDI status, WMS stock & LPN, return slips)
+Version 2.0.0-alpha.33 (new console: zones, plant position, missed scans, live, gate register, blankets)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
@@ -40,3 +40,12 @@ What's new in 2.0.0-alpha.32
 - New console: WMS stock & LPN - stock age, upload / pull from EBS / template, reserved LPN control, LPN search + release (PIN), upload history
 - New console: Return slips - list, lines with exceptions (resolve), customer document photos and the read-out, slip print
 - Fixed: "Resolve" on a return slip exception line was missing on the .NET server (now same as Python, plus plant check)
+
+What's new in 2.0.0-alpha.33
+- New console (/app): menus grouped - Dashboard | Dispatch | Pallets | Stock | Returns | Monitor | Admin (same as the classic console)
+- New console: Zones (in plant) - tiles per zone with loaded / empty bar, LOADED-in-yard warning
+- New console: Plant position - own pallets at home / other plants / in transit / at customers / away list
+- New console: Missed scans - open count per scan point (click to filter), search, resolve
+- New console: Live transactions - every HHT scan within 10 s, pause / resume
+- New console: Gate inward register - today / 7 / 30 / 90 days, GCS-IN queued flag
+- New console: Blanket orders & sub-inventory rules - search, add / edit blanket, add rule

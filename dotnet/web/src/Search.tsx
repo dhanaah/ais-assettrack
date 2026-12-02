@@ -1,10 +1,10 @@
 // Ctrl K: find a pallet (number or tag) and open its timeline; also jump to pages. Developed by RYZ Systems
 import { useEffect, useState } from 'react';
 import { api, Json } from './api';
-import type { Nav } from './App';
+import { TABS, type Nav } from './App';
 import { statusBadge } from './pages/Pallets';
 
-const PAGES: [string, string][] = [['dash', 'Dashboard'], ['gcs', 'GCS inbox · PDI match'], ['picklists', 'Pick lists'], ['pdi', 'PDI status'], ['stock', 'WMS stock & LPN'], ['slips', 'Return slips'], ['pallets', 'Pallets'], ['timeline', 'Pallet timeline'], ['tower', 'Plant control tower'], ['users', 'Users']];
+const PAGES: [string, string][] = TABS.map(t => [t[0], t[1]]);
 
 export default function Search({ nav, close }: { nav: Nav; close: () => void }) {
   const [q, setQ] = useState(''); const [rows, setRows] = useState<Json[]>([]); const [sel, setSel] = useState(0);
