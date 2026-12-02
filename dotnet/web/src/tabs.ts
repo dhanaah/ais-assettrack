@@ -23,6 +23,9 @@ export const TABS: [string, string, string, string[] | undefined, string][] = [
   ['reports', 'Reports', 'Excel exports, overdue, tags, daily exception report', ['REPORTS_PLANT', 'REPORTS_ALL'], 'Audit'],
   ['activity', 'Activity log', 'Every action - web, HHT, external, system', ['AUDIT_LOG', 'REPORTS_ALL', 'PLANT_USERS_ADMIN', 'REPORTS_PLANT'], 'Audit'],
   ['audit', 'Audit log', 'Changes with old and new values', ['AUDIT_LOG'], 'Audit'],
+  ['masters', 'Masters', 'Plants, customers, transporters, pallet types, tag rolls', ['GLOBAL_MASTERS', 'TRANSPORTER_MASTER', 'TAG_SERIES', 'PLANT_USERS_ADMIN', 'INTEGRATION_CONFIG'], 'Admin'],
   ['users', 'Users', 'Users, roles, unlock', ['PLANT_USERS_ADMIN', 'USER_ADMIN', 'INTEGRATION_CONFIG'], 'Admin'],
+  ['bench', 'Dispatch Bench link', 'How AssetTrack reads the Dispatch Planning Bench', ['INTEGRATION_CONFIG', 'REPORTS_ALL'], 'Admin'],
+  ['gcsset', 'GCS inbox settings', 'FTP server and folder per plant for GCS files', ['INTEGRATION_CONFIG', 'REPORTS_ALL', 'LOGISTICS_APPROVE'], 'Admin'],
 ];
 export const canOpen = (me: Me, t: (typeof TABS)[number]) => !t[3] || t[3].some(p => me.perms.includes(p));

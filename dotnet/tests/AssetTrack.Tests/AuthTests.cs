@@ -100,6 +100,12 @@ public class AuthTests : IDisposable
         var r = await c.GetAsync("/app/");
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.Contains("AssetTrack", await r.Content.ReadAsStringAsync());
+        foreach (var u in new[] { "/", "/classic" })            // new console at /, classic kept at /classic
+        {
+            var x = await c.GetAsync(u);
+            Assert.Equal(HttpStatusCode.OK, x.StatusCode);
+            Assert.Contains("AssetTrack", await x.Content.ReadAsStringAsync());
+        }
     }
 
     [Fact]

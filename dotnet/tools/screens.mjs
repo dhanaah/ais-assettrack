@@ -12,10 +12,10 @@ const pg = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScale
 pg.on('pageerror', e => console.log('PAGE ERROR', e.message));
 pg.on('response', r => { if (r.status() >= 400) r.text().then(x => console.log('HTTP', r.status(), r.request().method(), r.url(), JSON.stringify(r.request().headers()), x.slice(0, 200))).catch(() => {}); });
 pg.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
-await pg.goto(base + '/'); await pg.waitForTimeout(1500);
+await pg.goto(base + '/classic'); await pg.waitForTimeout(1500);
 await pg.screenshot({ path: `${out}/web_01_login.png` });
 await pg.evaluate(tok => localStorage.setItem('tok', tok), t);
-await pg.goto(base + '/'); await pg.waitForTimeout(1500);
+await pg.goto(base + '/classic'); await pg.waitForTimeout(1500);
 let n = 2;
 for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['picklists', 'pick_lists'], ['stock', 'wms_stock'], ['slips', 'return_slips'], ['masters', 'masters'], ['users', 'users'], ['reports', 'reports'], ['activity', 'activity'], ['sync', 'sync_monitor']]) {
   await pg.evaluate(k => { PAGE = k; render(); }, key).catch(e => console.log('NAV', key, e.message));   // same as clicking the menu item
@@ -29,7 +29,7 @@ await pg.goto(base + '/app/#/slips'); await pg.waitForTimeout(2000); await pg.lo
 await pg.screenshot({ path: `${out}/new_slip_lines.png` });
 await pg.goto(base + '/app/#/gcs'); await pg.waitForTimeout(2500); await pg.locator('tr.click').first().click().catch(() => {}); await pg.waitForTimeout(800);
 await pg.screenshot({ path: `${out}/new_gcs_cards.png` });
-for (const [key, name] of [['dash', 'dashboard'], ['gcs', 'gcs_pdi_match'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline'], ['picklists', 'pick_lists'], ['pdi/PL-AAC-30017', 'pdi_status'], ['stock', 'wms_stock'], ['slips', 'return_slips'], ['zones', 'zones'], ['position', 'plant_position'], ['misses', 'missed_scans'], ['live', 'live'], ['gate', 'gate_register'], ['blankets', 'blankets'], ['tower', 'plant_control_tower'], ['sync', 'sync_monitor'], ['reports', 'reports'], ['activity', 'activity'], ['audit', 'audit'], ['reminders', 'reminders'], ['users', 'users']]) {
+for (const [key, name] of [['dash', 'dashboard'], ['gcs', 'gcs_pdi_match'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline'], ['picklists', 'pick_lists'], ['pdi/PL-AAC-30017', 'pdi_status'], ['stock', 'wms_stock'], ['slips', 'return_slips'], ['zones', 'zones'], ['position', 'plant_position'], ['misses', 'missed_scans'], ['live', 'live'], ['gate', 'gate_register'], ['blankets', 'blankets'], ['tower', 'plant_control_tower'], ['sync', 'sync_monitor'], ['reports', 'reports'], ['activity', 'activity'], ['audit', 'audit'], ['reminders', 'reminders'], ['users', 'users'], ['masters', 'masters'], ['bench', 'bench_link'], ['gcsset', 'gcs_settings']]) {
   await pg.goto(base + '/app/#/' + key); await pg.waitForTimeout(2000);
   await pg.screenshot({ path: `${out}/new_${name}.png` });
 }

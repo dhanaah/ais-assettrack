@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.34 (new console: sync monitor, reports, activity, audit, customer reminders)
+Version 2.0.0-alpha.35 (new console complete - now the default web page)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
@@ -57,3 +57,15 @@ What's new in 2.0.0-alpha.34
 - New console: Audit log - with search
 - New console: Customer reminders - email status, due / escalations, send now / force all, preview, email log
 - Menus show only what the user's permissions allow (Monitor / Audit need report or audit rights)
+
+What's new in 2.0.0-alpha.35
+- The new console now opens at  http://<server>:8101/  (also /app/). The classic console stays at  http://<server>:8101/classic
+  during the trial (user menu > "Open classic console"). To put the classic one back at /, add to site\appsettings.json:
+  "AssetTrack": { "Console": "classic" }
+- New console: Admin > Masters - plants, customers, transporters, pallet types, tag rolls; Excel template / current data / upload
+  per master; delete (used masters become inactive); 🔒 Bench fields read-only; customer HHT pairing (QR) and API key
+- New console: Admin > Dispatch Bench link - status, shared masters, settings (advanced folded away), pull now, test SQL, Bench trips
+- New console: Admin > GCS inbox settings - shared FTP server, folder per plant, read now, drop a GCS file by hand
+- New console: GCS · PDI match now complete - card list with match counts (live every 15 s), refresh match, request link
+  (admin approves), unlink, reopen, remove from queue, link-request approvals
+- Not moved: the old one-workbook "Import all masters" - use the Excel upload per master on the Masters page

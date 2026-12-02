@@ -35,3 +35,16 @@ export async function act(path: string, body: unknown = {}, after?: () => void) 
 
 export const Btn = ({ children, onClick, title, primary, danger }: { children: ReactNode; onClick: () => void; title?: string; primary?: boolean; danger?: boolean }) =>
   <button className={'btn' + (primary ? '' : ' ghost')} style={danger ? { color: 'var(--red)', borderColor: '#fecaca' } : undefined} title={title} onClick={onClick}>{children}</button>;
+
+/** Field spec for Form: [key, label, type?, options?, hint?]. type: text | number | password | date | check | select. */
+export type Field = [string, string, string?, [string, string][]?, string?];
+
+/** Simple form over a record: locked keys are read-only (e.g. kept in the Dispatch Planning Bench). */
+export function Form({ fields, value, set, locked = [] }: { fields: Field[]; value: Json; set: (v: Json) => void; locked?: string[] }) {
+  return <div className="row">{fields.map(([k, l, t = 'text', opts, hint]) => {
+    const lk = locked.includes(k); const title = lk ? '🔒 Kept in the Dispatch Planning Bench - change it there' : hint;
+    if (t === 'check') return <label key={k} className="small" title={title} style={{ display: 'flex', gap: 6, alignItems: 'center', paddingBottom: 8 }}><input type="checkbox" style={{ minWidth: 0 }} disabled={lk} checked={!!value[k]} onChange={e => set({ ...value, [k]: e.target.checked })} />{l}</label>;
+    if (t === 'select') return <label key={k} className="f" title={title}>{l}<select disabled={lk} value={value[k] ?? ''} onChange={e => set({ ...value, [k]: e.target.value })}>{opts!.map(([v, x]) => <option key={v} value={v}>{x}</option>)}</select></label>;
+    return <label key={k} className="f" title={title}>{l}<input type={t} readOnly={lk} style={lk ? { background: 'var(--soft)' } : undefined} value={value[k] ?? ''} onChange={e => set({ ...value, [k]: e.target.value })} /></label>;
+  })}</div>;
+}

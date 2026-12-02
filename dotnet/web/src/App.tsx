@@ -10,6 +10,8 @@ import Gcs from './pages/Gcs';
 import Tower from './pages/Tower';
 import Users from './pages/Users';
 import Blankets from './pages/Blankets';
+import Masters from './pages/Masters';
+import { BenchLink, GcsSettings } from './pages/Integrations';
 import { SyncMonitor, Reports, Audit, Activity, Reminders } from './pages/Monitor';
 import { Zones, Position, Misses, Live, Gate } from './pages/PlantViews';
 import PickLists from './pages/PickLists';
@@ -17,11 +19,11 @@ import PdiStatus from './pages/PdiStatus';
 import Stock from './pages/Stock';
 import Slips from './pages/Slips';
 
-export type Me = { user_id: string; name: string; plant: string | null; roles: string[]; perms: string[]; must_change_pw: boolean; picklist_source?: string };
+export type Me = { user_id: string; name: string; plant: string | null; roles: string[]; perms: string[]; must_change_pw: boolean; supervisor?: boolean; picklist_source?: string };
 export const can = (me: Me, ...p: string[]) => p.some(x => me.perms.includes(x));
 export type Nav = (page: string, arg?: string) => void;
 export { TABS, canOpen } from './tabs';
-export const VERSION = '2.0.0-alpha.34';
+export const VERSION = '2.0.0-alpha.35';
 
 function readHash(): [string, string | undefined] {
   const [p, a] = location.hash.replace(/^#\/?/, '').split('/');
@@ -77,7 +79,7 @@ export default function App() {
           <button className="chip" onClick={() => setMenu(!menu)}>{initials(me.name)} ▾</button>
           {menu && <div className="menu">
             <div className="mh">{me.name} ({me.user_id})<br />{me.roles.join(', ')}</div>
-            <button onClick={() => { setMenu(false); location.href = '/'; }} title="Pages not yet moved to the new console">Open classic console</button>
+            <button onClick={() => { setMenu(false); location.href = '/classic'; }} title="The previous console - kept during the trial">Open classic console</button>
             <button onClick={logout}>Sign out</button>
           </div>}
         </div>}
@@ -106,6 +108,9 @@ export default function App() {
             : page === 'audit' ? <Audit />
             : page === 'activity' ? <Activity me={me} />
             : page === 'reminders' ? <Reminders me={me} />
+            : page === 'masters' ? <Masters me={me} />
+            : page === 'bench' ? <BenchLink me={me} nav={nav} />
+            : page === 'gcsset' ? <GcsSettings me={me} />
             : page === 'users' && canOpen(me, TABS.find(t => t[0] === 'users')!) ? <Users me={me} />
             : <Dashboard me={me} nav={nav} />}
         </main>
