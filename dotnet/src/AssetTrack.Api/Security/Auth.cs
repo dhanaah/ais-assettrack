@@ -74,6 +74,32 @@ public class AuthService(AppDb db, ServerOptions opt)
     public string MakeToken(User u) => Make(u, TimeSpan.FromHours(opt.TokenHours), false);
     public string MakeTicket(User u) => Make(u, TimeSpan.FromMinutes(2), true);
 
+    /// <summary>Customer staff sign-in on a paired customer HHT (typ "cust", never valid on the AIS API).</summary>
+    public string MakeCustToken(User u, string cust, int days) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    {
+        Claims = new Dictionary<string, object> { ["sub"] = u.UserId, ["typ"] = "cust", ["cust"] = cust, ["pv"] = Pv(u) },
+        Expires = DateTime.UtcNow.AddDays(days), NotBefore = null, IssuedAt = null, SigningCredentials = new SigningCredentials(Key, SecurityAlgorithms.HmacSha256),
+    });
+
+    /// <summary>Staff user id of a customer-HHT sign-in, or null (missing / expired / other customer / password changed / disabled).</summary>
+    public async Task<string?> CustStaff(string? tok, Customer c)
+    {
+        if (string.IsNullOrEmpty(tok)) return null;
+        var r = await new JsonWebTokenHandler().ValidateTokenAsync(tok, new TokenValidationParameters
+        {
+            IssuerSigningKey = Key, ValidateIssuer = false, ValidateAudience = false, ValidateLifetime = true, ClockSkew = TimeSpan.Zero, ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
+        });
+        if (!r.IsValid || r.Claims.GetValueOrDefault("typ") as string != "cust" || r.Claims.GetValueOrDefault("cust") as string != $"{c.PlantCode}/{c.Code}") return null;
+        var sub = r.Claims["sub"] as string;
+        var u = await db.Users.FirstOrDefaultAsync(x => x.UserId == sub);
+        if (u is null || !u.Active || u.CustomerCode != c.Code) return null;
+        if (r.Claims.TryGetValue("pv", out var pv) && pv as string != Pv(u)) return null;
+        return sub;
+    }
+
+    public string Sign(string body) => Gcs.Loading.Sig(body, opt.JwtSecret);
+    public string DeviceSignKey(int id) => Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(Encoding.UTF8.GetBytes(opt.JwtSecret), Encoding.UTF8.GetBytes($"DEVSIGN|{id}"))).ToLowerInvariant()[..32];
+
     public async Task<User> DecodeUser(string raw, bool ticket)
     {
         var r = await new JsonWebTokenHandler().ValidateTokenAsync(raw, new TokenValidationParameters
@@ -85,7 +111,7 @@ public class AuthService(AppDb db, ServerOptions opt)
             throw new ApiError(401, r.Exception is SecurityTokenExpiredException
                 ? (ticket ? "Link expired - open it again" : "Session expired, login again") : "Invalid token");
         var c = r.Claims;
-        if ((c.TryGetValue("typ", out var t) && (t as string) == "tkt") != ticket) throw new ApiError(401, "Invalid token");
+        if ((c.TryGetValue("typ", out var t) && (t as string) == "tkt") != ticket || (t as string) == "cust" || !c.ContainsKey("uid")) throw new ApiError(401, "Invalid token");
         var uid = Convert.ToInt32(c["uid"]);
         var user = await db.Users.Include(x => x.Roles).FirstOrDefaultAsync(x => x.Id == uid);
         if (user is null || !user.Active) throw new ApiError(401, "User inactive");

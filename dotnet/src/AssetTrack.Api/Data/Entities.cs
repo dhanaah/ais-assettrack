@@ -642,3 +642,33 @@ public class EmailLog
     public string? Error { get; set; }
     [Secret] public string? Body { get; set; }
 }
+
+/// <summary>HHT at a customer site, paired by QR: its own revocable key for the customer API.</summary>
+public class CustomerDevice
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public string Label { get; set; } = "";
+    public string KeyPrefix { get; set; } = "";
+    [Secret] public string KeyHash { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? CreatedBy { get; set; }
+    public DateTime? LastSeen { get; set; }
+    public string? LastRoute { get; set; }
+    public string? AppVersion { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>Customer staff scanned this pallet while unloading an AIS delivery at their site.</summary>
+public class CustomerReceipt
+{
+    public int Id { get; set; }
+    public string PicklistNo { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public string CustomerCode { get; set; } = "";
+    public string PalletNo { get; set; } = "";
+    public bool OnLoad { get; set; } = true;
+    public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+    public string? ReceivedBy { get; set; }
+    public string? Device { get; set; }
+}

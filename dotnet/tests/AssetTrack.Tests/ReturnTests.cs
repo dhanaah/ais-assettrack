@@ -456,4 +456,55 @@ public class ReturnTests : IDisposable
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
         Directory.CreateDirectory("pdf-out"); File.WriteAllBytes("pdf-out/table_export_sample.pdf", pdf);
     }
+    async Task<JsonElement> Ext(HttpMethod m, string url, string key, object? body = null, string? staff = null)
+    {
+        var r = new HttpRequestMessage(m, url); r.Headers.Add("X-API-Key", key);
+        if (staff != null) r.Headers.Add("X-Staff-Token", staff);
+        if (body != null) r.Content = JsonContent.Create(body);
+        var res = await c.SendAsync(r); var txt = await res.Content.ReadAsStringAsync();
+        return JsonDocument.Parse(txt.Length > 0 && (txt[0] == '{' || txt[0] == '[') ? txt : "{\"status\":" + (int)res.StatusCode + "}").RootElement;
+    }
+
+    [Fact]
+    public async Task Customer_api_key_hht_staff_and_option_a_slip()
+    {
+        await Admin();
+        int cid;
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            cid = db.Customers.Single(x => x.Code == "5501").Id;
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00095-0000095", HomePlant = "AAC", Status = "AT_CUSTOMER", CustomerCode = "5501", DispatchDate = DateTime.UtcNow.AddDays(-3) });
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00096-0000096", HomePlant = "AAC", Status = "AVAILABLE", LocationPlant = "AAC" });
+            db.SaveChanges();
+        }
+        Assert.True((await J(await c.GetAsync("/api/ext/v1/ping"))).GetProperty("ok").GetBoolean());
+        var key = (await J(await Send(HttpMethod.Post, "/api/v1/customers/AAC/5501/api-key", hht: false))).GetProperty("api_key").GetString()!;
+        Assert.Equal("Invalid API key", (await Ext(HttpMethod.Get, "/api/ext/v1/holding", "ais_wrongwrongwrong")).GetProperty("detail").GetString());
+        var h = await Ext(HttpMethod.Get, "/api/ext/v1/holding", key);
+        Assert.Equal(1, h.GetProperty("count").GetInt32());
+        var v = await Ext(HttpMethod.Post, "/api/ext/v1/validate", key, new { tags = new[] { "AIS-AAC-RW-00095-0000095", "AIS-AAC-RW-00096-0000096", "ZZZ" } });
+        Assert.Equal(1, v.GetProperty("ok_count").GetInt32());
+        // system key: Option A slip at once
+        var sl = await Ext(HttpMethod.Post, "/api/ext/v1/return-slip", key, new { pallets = new[] { "AIS-AAC-RW-00095-0000095" }, vehicle_no = "tn 01 ab 1", client_ref = "K-77" });
+        var no = sl.GetProperty("slip_no").GetString()!;
+        Assert.Equal(("OPEN", 1), (sl.GetProperty("status").GetString(), sl.GetProperty("declared_qty").GetInt32()));
+        Assert.True((await Ext(HttpMethod.Post, "/api/ext/v1/return-slip", key, new { pallets = new[] { "x" }, vehicle_no = "TN01AB1", client_ref = "K-77" })).GetProperty("duplicate").GetBoolean());
+        var lbl = await c.GetAsync(sl.GetProperty("label_url").GetString());
+        Assert.Contains("PALLET RETURN SLIP", await lbl.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync($"/api/ext/v1/return-slip/{no}/label?t=bad")).StatusCode);
+        // AIS IN gate accepts the signed QR of that slip
+        var gi = await J(await Send(HttpMethod.Post, $"/api/v1/slips/{no}/gate-in", new { qr = sl.GetProperty("qr_payload").GetString(), vehicle_no = "TN01AB1" }));
+        Assert.Equal("IN_GATE", gi.GetProperty("status").GetString());
+        // customer HHT: pairing QR, staff sign-in required for a slip
+        var pair = await J(await Send(HttpMethod.Post, $"/api/v1/customers/{cid}/devices", new { label = "Kia stores HHT" }, hht: false));
+        var pj = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(pair.GetProperty("pairing").GetString()!["AISCUST1|".Length..].Replace('-', '+').Replace('_', '/').PadRight(((pair.GetProperty("pairing").GetString()!.Length - 9 + 3) / 4) * 4, '=')));
+        var dkey = JsonDocument.Parse(pj).RootElement.GetProperty("k").GetString()!;
+        Assert.Contains("STAFF_SIGNIN", (await Ext(HttpMethod.Post, "/api/ext/v1/return-slip", dkey, new { pallets = new[] { "x" }, vehicle_no = "TN01" })).GetProperty("detail").GetString());
+        Assert.Equal("Kia stores HHT", (await Ext(HttpMethod.Get, "/api/ext/v1/me", dkey)).GetProperty("device").GetString());
+        await Send(HttpMethod.Post, $"/api/v1/customers/{cid}/devices/{pair.GetProperty("id").GetInt32()}", hht: false);
+        var rv = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/customers/{cid}/devices/{pair.GetProperty("id").GetInt32()}"); rv.Headers.Authorization = new("Bearer", tok);
+        await c.SendAsync(rv);
+        Assert.Contains("not paired", (await Ext(HttpMethod.Get, "/api/ext/v1/me", dkey)).GetProperty("detail").GetString());
+    }
 }
