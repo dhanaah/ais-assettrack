@@ -75,7 +75,7 @@ function Cards({ m }: { m: Json }) {
     {(m.issues ?? []).length > 0 && <ul className="err small" style={{ margin: '0 0 8px' }}>{m.issues.map((x: string) => <li key={x}>{x}</li>)}</ul>}
     <table><thead><tr><th>LPN / card</th><th>Pallet</th><th>Invoice</th><th>GCS part · qty</th><th>Bench part · qty</th><th>PDI</th><th>Loaded</th></tr></thead>
       <tbody>{(m.cards ?? []).map((c: Json, i: number) => <tr key={i}>
-        <td>{c.lpn_no}</td><td>{c.pallet}</td><td>{c.invoice}</td><td>{c.gcs_part} · {c.gcs_qty}</td><td>{c.bench_part} · {c.bench_qty}</td>
+        <td>{c.lpn_no}</td><td>{c.pallet}</td><td>{c.invoice}</td><td>{pq(c.gcs_part, c.gcs_qty)}</td><td>{pq(c.bench_part, c.bench_qty)}</td>
         <td>{statusBadge(c.status === 'OK' ? 'ACCEPTED' : c.status, c.pdi_reason ?? undefined)}</td><td>{c.loaded ? '✅' : ''}</td></tr>)}</tbody></table>
   </div>;
 }
@@ -84,3 +84,5 @@ async function pdf(no: string, kind: 'gcs' | 'pdi-sheet') {
   try { const t = await api<Json>('/auth/ticket', { method: 'POST' }); window.open(`/api/v1/picklists/${encodeURIComponent(no)}/${kind}.pdf?tok=${encodeURIComponent(t.ticket)}`, '_blank'); }
   catch (e) { toast((e as Error).message, true); }
 }
+
+const pq = (p?: string | null, q?: number | null) => p || q ? `${p ?? '-'} · ${q ?? '-'}` : '–';

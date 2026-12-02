@@ -112,3 +112,5 @@ input:focus, select:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(12
 
 .toast { position: fixed; right: 22px; bottom: 22px; background: var(--btn); color: #fff; padding: 11px 18px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 60; max-width: 520px; }
 .toast.e { background: #b91c1c; }
+
+td .btn { padding: 5px 12px; font-size: 13px; box-shadow: none; }
