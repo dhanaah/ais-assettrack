@@ -22,4 +22,13 @@ for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['pick
   await pg.waitForTimeout(1500);
   await pg.screenshot({ path: `${out}/web_${String(n++).padStart(2, '0')}_${name}.png` });
 }
+// new React console (Phase 4)
+for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['timeline/SCREEN-DEMO-1', 'timeline']]) {
+  await pg.goto(base + '/app/#/' + key); await pg.waitForTimeout(2000);
+  await pg.screenshot({ path: `${out}/new_${name}.png` });
+}
+await pg.goto(base + '/app/#/dash'); await pg.waitForTimeout(1500); await pg.keyboard.press('Control+k'); await pg.keyboard.type('SCREEN'); await pg.waitForTimeout(1200);
+await pg.screenshot({ path: `${out}/new_ctrl_k.png` });
+await pg.keyboard.press('Escape'); await pg.evaluate(() => { localStorage.setItem('at-theme', 'dark'); }); await pg.goto(base + '/app/#/dash'); await pg.waitForTimeout(2000);
+await pg.screenshot({ path: `${out}/new_dashboard_dark.png` });
 await b.close();

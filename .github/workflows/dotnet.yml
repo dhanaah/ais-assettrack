@@ -35,7 +35,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           mkdir -p /tmp/atweb && cd src/AssetTrack.Api
-          ConnectionStrings__AssetTrack="Data Source=/tmp/atweb/at.db" Database__Provider=Sqlite AssetTrack__GcsScheduler=0 AssetTrack__BenchScheduler=0 AssetTrack__RetryJob=0 \
+          ConnectionStrings__AssetTrack="Data Source=/tmp/atweb/at.db" Database__Provider=Sqlite AssetTrack__GcsScheduler=0 AssetTrack__BenchScheduler=0 AssetTrack__RetryJob=0 AssetTrack__DemoData=1 \
             ASPNETCORE_URLS=http://localhost:5099 nohup dotnet bin/Release/net10.0/AssetTrack.Api.dll > /tmp/atweb/server.log 2>&1 &
           for i in $(seq 1 40); do curl -sf http://localhost:5099/api/v1/health && break; sleep 1; done
           cd ../../tools && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null

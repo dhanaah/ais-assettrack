@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.29 (current web console served by the .NET server)
+Version 2.0.0-alpha.30 (new React console - first pages at /app)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
@@ -19,3 +19,10 @@ What's new in 2.0.0-alpha.29
 - The web console (same pages as today) now opens from the .NET server:  http://<server>:8101/
 - Fixed: web console sign-in was refused on .NET ("app too old") - now same as the Python server
 - Header shows the integration mode (STUB / OFF / LIVE); footer credit "Developed by RYZ Systems"
+
+What's new in 2.0.0-alpha.30
+- New web console (Phase 4, approved design) at  http://<server>:8101/app/  - same sign-in as the classic console
+  Pages so far: Dashboard (tiles, dispatch vs return chart, live activity, customer holding, plant position),
+  Pallets (filter / search / Excel), Pallet timeline (every movement + holding days). Ctrl K finds any pallet. Light / dark switch.
+- The classic console stays at  http://<server>:8101/  until every page has moved (user menu > "Open classic console")
+- The new console is already built inside the package (wwwroot\app) - the server does not need Node.js
