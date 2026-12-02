@@ -53,6 +53,8 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamin
 
 var app = builder.Build();
 
+app.UseMiddleware<AssetTrack.Api.Activity.ActivityMiddleware>();          // activity log (outside the error handler: sees every status)
+
 // every error goes out as {"detail": "..."} with its status - as FastAPI does, so the HHT shows the same messages
 app.Use(async (ctx, next) =>
 {
@@ -81,11 +83,12 @@ ReportEndpoints.Map(app);
 ReminderEndpoints.Map(app);
 MasterIoEndpoints.Map(app);
 ExternalEndpoints.Map(app);
+ActivityEndpoints.Map(app);
 app.Run();
 
 public partial class Program
 {
-    public const string Version = "2.0.0-alpha.24";
+    public const string Version = "2.0.0-alpha.25";
     public const string Developer = "Developed by RYZ Systems";
 
     /// <summary>Same order as the Python server: setting -> secret.key next to the database (shared with Python) -> made once.</summary>

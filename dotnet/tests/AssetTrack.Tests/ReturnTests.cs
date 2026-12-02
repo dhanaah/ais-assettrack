@@ -507,4 +507,38 @@ public class ReturnTests : IDisposable
         await c.SendAsync(rv);
         Assert.Contains("not paired", (await Ext(HttpMethod.Get, "/api/ext/v1/me", dkey)).GetProperty("detail").GetString());
     }
+    [Fact]
+    public async Task Offline_slip_opened_at_the_gate_and_activity_log()
+    {
+        await Admin();
+        int did;
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var cust = db.Customers.Single(x => x.Code == "5501");
+            var d = new CustomerDevice { CustomerId = cust.Id, Label = "Kia HHT", KeyPrefix = "aisd_xxx", KeyHash = "x" }; db.CustomerDevices.Add(d);
+            db.Pallets.Add(new Pallet { PalletNo = "AIS-AAC-RW-00097-0000097", HomePlant = "AAC", PalletType = "RW", Status = "AT_CUSTOMER", CustomerCode = "5501" });
+            db.SaveChanges(); did = d.Id;
+        }
+        string Hmac(string key, string body) => Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key), System.Text.Encoding.UTF8.GetBytes(body)));
+        var signKey = Hmac(Secret, $"DEVSIGN|{did}").ToLowerInvariant()[..32];
+        var body = $"AIS1|RO|RO-AAC-{did}-0001|AAC|5501|TN01AB1|1|2612020600|{did}|RW-00097";
+        Assert.Contains("check code invalid", (await J(await Send(HttpMethod.Post, $"/api/v1/slips/{Uri.EscapeDataString(body + "|0000000000")}/gate-in"))).GetProperty("detail").GetString());
+        var qr = body + "|" + Hmac(signKey, body)[..10];
+        var r = await J(await Send(HttpMethod.Post, "/api/v1/slips/x/gate-in", new { qr }));
+        Assert.Equal(("IN_GATE", $"RO-AAC-{did}-0001"), (r.GetProperty("status").GetString(), r.GetProperty("slip_no").GetString()));
+        using (var s = app.Services.CreateScope())
+            Assert.Equal("IN_RETURN", s.ServiceProvider.GetRequiredService<AppDb>().Pallets.Find("AIS-AAC-RW-00097-0000097")!.Status);
+        // activity log: the gate-in calls above are recorded, the refused one with its reason
+        await Send(HttpMethod.Post, "/api/v1/activity/device", new { device_id = "GATE-01", items = new[] { new { ts = DateTime.UtcNow, action = "PRINT_SLIP", @ref = "X1" } } });
+        var a = await J(await Send(HttpMethod.Get, "/api/v1/activity?action=GATE_IN", hht: false));
+        Assert.Equal(2, a.GetProperty("total").GetInt32());
+        Assert.Contains(a.GetProperty("items").EnumerateArray(), x => x.GetProperty("status").GetInt32() == 400 && x.GetProperty("result").GetString()!.Contains("check code"));
+        var sm = await J(await Send(HttpMethod.Get, "/api/v1/activity/summary", hht: false));
+        Assert.True(sm.GetProperty("errors").GetInt32() >= 1);
+        Assert.Contains("PRINT_SLIP", (await J(await Send(HttpMethod.Get, "/api/v1/activity/actions", hht: false))).EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/api/v1/activity/export.xlsx", hht: false)).StatusCode);
+        var login = await J(await Send(HttpMethod.Get, "/api/v1/activity?action=LOGIN", hht: false));
+        Assert.DoesNotContain("Admin@123", login.GetRawText());          // passwords never stored
+    }
 }

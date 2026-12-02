@@ -33,6 +33,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<EmailLog> EmailLogs => Set<EmailLog>();
     public DbSet<CustomerDevice> CustomerDevices => Set<CustomerDevice>();
     public DbSet<CustomerReceipt> CustomerReceipts => Set<CustomerReceipt>();
+    public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
     public DbSet<Transporter> Transporters => Set<Transporter>();
     public DbSet<PalletType> PalletTypes => Set<PalletType>();
     public DbSet<Pallet> Pallets => Set<Pallet>();
@@ -105,6 +106,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<CustomerDevice>().ToTable("customer_devices").HasKey(x => x.Id);
         b.Entity<CustomerDevice>().HasIndex(x => x.KeyPrefix);
         b.Entity<CustomerReceipt>().ToTable("customer_receipts").HasKey(x => x.Id);
+        b.Entity<ActivityLog>().ToTable("activity_log").HasKey(x => x.Id);
+        b.Entity<ActivityLog>().HasIndex(x => x.Ts); b.Entity<ActivityLog>().HasIndex(x => new { x.UserId, x.Ts }).HasDatabaseName("ix_activity_user_ts");
         b.Entity<CustomerReceipt>().HasIndex(x => new { x.PicklistNo, x.PalletNo }).IsUnique().HasDatabaseName("uq_custrcpt");
         b.Entity<BlanketOrder>().HasIndex(x => new { x.PlantCode, x.CustomerCode, x.PartNo, x.PoNumber }).IsUnique().HasDatabaseName("uq_blanket");
         b.Entity<Lpn>().HasIndex(x => x.PalletNo); b.Entity<Lpn>().HasIndex(x => x.Status); b.Entity<Lpn>().HasIndex(x => x.PartNo);

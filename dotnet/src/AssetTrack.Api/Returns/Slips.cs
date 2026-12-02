@@ -19,21 +19,34 @@ public record CloseIn(string? supervisor_pin = null, string? remarks = null);
 /// pallets scanned at the pallet yard), gate-in of an Option A slip (signed QR) or of another AIS plant's challan, the IN-gate
 /// register with one GCS inward per vehicle, slip close (short / exceptions need the supervisor PIN) and exception resolve.
 /// Developed by RYZ Systems</summary>
-public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOptions opt)
+public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOptions opt, GcsApply apply)
 {
     public async Task<string> DocNumber(string plant, string kind) => $"{plant}-{kind}-{await db.NextSeq($"{plant}:{kind}"):D6}";
 
     // ------------------------------------------------------------------ slip QR
     public record SlipQr(string? SlipNo, string? Plant = null, string? Customer = null, string? Vehicle = null, int Qty = 0, bool Signed = false,
-        bool Offline = false, string? Error = null);
+        bool Offline = false, string? Error = null, int? DeviceId = null, List<string>? Refs = null);
 
     /// <summary>AIS1|RS|slip|plant|cust|vehicle|qty|yyMMddHHmm|sig8 (check code verified), RTS|slip|..., or a bare slip number.
     /// AIS1|RO|... (printed offline by a customer HHT) is recognised but opened only on the Python server for now.</summary>
     public SlipQr ParseQr(string code)
     {
         var s = (code ?? "").Trim();
-        if (s.StartsWith("AIS1|RO|"))
-            return new(s.Split('|').ElementAtOrDefault(2), Offline: true, Error: "Slip printed offline by a customer HHT - not supported on the .NET server yet");
+        if (s.StartsWith("AIS1|RO|"))      // printed by a customer HHT without network, signed with that HHT's own key
+        {
+            var p = s.Split('|');
+            if (p.Length != 11) return new(null, Error: "QR format not recognised");
+            var body = string.Join("|", p[..10]); int? dev = int.TryParse(p[8], out var dv) ? dv : null;
+            var ok = false;
+            if (dev is { } d)
+            {
+                var key = Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes(opt.JwtSecret), System.Text.Encoding.UTF8.GetBytes($"DEVSIGN|{d}"))).ToLowerInvariant()[..32];
+                var sig = Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key), System.Text.Encoding.UTF8.GetBytes(body)))[..10];
+                ok = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(sig), System.Text.Encoding.ASCII.GetBytes(p[10].ToUpperInvariant()));
+            }
+            return new(p[2], p[3], p[4], p[5], int.TryParse(p[6], out var oq) ? oq : 0, true, true,
+                ok ? null : "QR check code invalid - slip altered or not made by a paired AIS HHT", dev, p[9].Split(',').Where(x => x.Length > 0).ToList());
+        }
         if (s.StartsWith("AIS1|RS|"))
         {
             var p = s.Split('|');
@@ -49,6 +62,32 @@ public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOpti
             return p.Length > 1 && p[1].Length > 0 ? new(p[1]) : new(null, Error: "QR format not recognised");
         }
         return new(s);
+    }
+
+    /// <summary>Slip printed by a customer HHT without network reached the AIS gate first: open it from the QR (pallets from the
+    /// type + serial list on it). The HHT adds the rest when it is online.</summary>
+    async Task<ReturnSlip> OpenOffline(Principal p, SlipQr q)
+    {
+        var d = q.DeviceId is { } did ? await db.CustomerDevices.FindAsync(did) : null;
+        var cust = await db.Customers.FirstOrDefaultAsync(x => x.Code == q.Customer && x.PlantCode == q.Plant);
+        if (d is null || d.RevokedAt != null || cust is null || d.CustomerId != cust.Id) throw new ApiError(400, "Slip printed by an HHT that is not paired with this customer - HOLD VEHICLE");
+        if (q.Plant != p.Plant) throw new ApiError(400, $"Slip is for plant {q.Plant} - HOLD VEHICLE");
+        var by = $"HHT:{cust.Code}:{d.Label}";
+        var sl = new ReturnSlip { SlipNo = q.SlipNo!, PlantCode = q.Plant!, CustomerCode = cust.Code, Mode = "A", VehicleNo = string.IsNullOrEmpty(q.Vehicle) ? null : q.Vehicle,
+            Source = "GATE_RO", CreatedBy = by.Length > 40 ? by[..40] : by, DeclaredQty = q.Qty, Status = "OPEN", Remarks = "printed offline - opened at gate" };
+        db.ReturnSlips.Add(sl);
+        var seen = new HashSet<string>(); var cache = new Dictionary<string, string?>();
+        foreach (var r in q.Refs ?? [])
+        {
+            var pno = await apply.PalletFromRef(r, p.Plant!, cache) ?? r;
+            if (!seen.Add(pno)) continue;
+            if (await db.Pallets.FindAsync(pno) is { Status: "AT_CUSTOMER" } pal && pal.CustomerCode == cust.Code)
+                Pallets.PalletRules.Move(db, pal, "IN_RETURN", "RETURN_SLIP_OFFLINE", p.User.UserId, customer: cust.Code, reference: sl.SlipNo);
+            db.ReturnSlipLines.Add(new ReturnSlipLine { SlipNo = sl.SlipNo, PalletNo = pno.Length > 30 ? pno[..30] : pno, Declared = true });
+        }
+        sl.DeclaredQty = Math.Max(q.Qty, seen.Count);
+        auth.Audit(p, "RETURN_SLIP_OFFLINE_OPEN", "slip", sl.SlipNo, null, p.Plant, newValue: new { device = d.Label, refs = q.Refs });
+        return sl;
     }
 
     // ------------------------------------------------------------------ Option B at the IN gate
@@ -139,7 +178,9 @@ public class Slips(AppDb db, AuthService auth, Ebs ebs, GateOut gate, ServerOpti
             }
             no = q.SlipNo!;
         }
-        var sl = await db.ReturnSlips.FindAsync(no) ?? throw new ApiError(404, "Slip not found - create Mode B slip");
+        var sl = await db.ReturnSlips.FindAsync(no);
+        if (sl is null && q is { Offline: true }) sl = await OpenOffline(p, q);
+        if (sl is null) throw new ApiError(404, "Slip not found - create Mode B slip");
         if (q != null && !q.Signed && sl.Source == "EXT_API" && qrText!.StartsWith("AIS1|"))
             throw new ApiError(400, "Customer label without check code - not issued by AssetTrack - HOLD VEHICLE");
         if (sl.Mode == "A" && sl.Source is "CUST_HHT" or "EXT_API" or "GATE_RO" && q is not { Signed: true })

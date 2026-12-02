@@ -672,3 +672,25 @@ public class CustomerReceipt
     public string? ReceivedBy { get; set; }
     public string? Device { get; set; }
 }
+
+/// <summary>Who did what, from where: every state-changing web / HHT / customer request, plus actions the HHT did on the device.</summary>
+public class ActivityLog
+{
+    public int Id { get; set; }
+    public DateTime Ts { get; set; } = DateTime.UtcNow;
+    public string Source { get; set; } = "WEB";
+    public string? UserId { get; set; }
+    public string? PlantCode { get; set; }
+    public string? DeviceId { get; set; }
+    public string Action { get; set; } = "";
+    public string? Entity { get; set; }
+    public string? Ref { get; set; }
+    public string? Method { get; set; }
+    public string? Path { get; set; }
+    public int? Status { get; set; }
+    public string? Result { get; set; }
+    public string? Detail { get; set; }
+    public int? DurationMs { get; set; }
+    public string? Ip { get; set; }
+    public string? AppVersion { get; set; }
+}
