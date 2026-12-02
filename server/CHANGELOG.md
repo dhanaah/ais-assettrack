@@ -1,4 +1,8 @@
 # Changelog — AIS AssetTrack Server
+## HHT 2.24.0 - 2026-12-02 - .NET server port 8101 (RYZ Systems)
+- The HHT now also tries port 8101 (the .NET server, IIS site AssetTrackNet) when only the server name is typed, and in the
+  server-setup / customer-pairing QR fallbacks. Nothing else changed; works with the Python and the .NET server.
+
 ## Server 1.37.5 - 2026-11-11 (HHT unchanged 2.23.0) - GCS FTP messages (DT)
 - "GCS inbox pull failed: 530 Please login with USER and PASS." - the FTP server (vsftpd) does not offer FTPS and answers the FTPS start (AUTH TLS) with this 530; the user / password were never sent.
 - Now the message says what to do: "FTP server … does not accept FTPS - untick FTPS (TLS), Save and read again"; a wrong login says "FTP login refused for user … - check user and password".

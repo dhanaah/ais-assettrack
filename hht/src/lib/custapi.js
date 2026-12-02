@@ -108,7 +108,7 @@ export async function setInternetAddress(url) {        // if IT publishes the ad
 
 // ---------------------------------------------------------------- route: AIS network first, internet second
 function lanBases() {
-  const out = []; const ports = Array.isArray(pair?.ports) && pair.ports.length ? pair.ports : [80, 8001, 8002, 8003];
+  const out = []; const ports = Array.isArray(pair?.ports) && pair.ports.length ? pair.ports : [80, 8101, 8001, 8002, 8003];
   (Array.isArray(pair?.lan) ? pair.lan : []).forEach((h) => ports.forEach((p) => { const u = `http://${h}${p === 80 ? '' : ':' + p}`; if (!out.includes(u)) out.push(u); }));
   return out;
 }

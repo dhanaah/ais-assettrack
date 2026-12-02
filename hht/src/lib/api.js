@@ -18,9 +18,9 @@ export const getServer = () => baseUrl;
 export const getActiveServer = () => activeUrl || candidates()[0];
 
 // Server address = a NAME (e.g. "assettrack" or the PC name "AISCHNL215"), no IP or port needed.
-// The server listens on 80, 8001, 8002, 8003: the HHT tries the name on each port; if one is slow / unreachable the
+// The server listens on 80 / 8101 (.NET) / 8001-8003 (older server): the HHT tries the name on each port; if one is slow / unreachable the
 // next is used and remembered. The field may also hold a list, e.g. "assettrack, AISCHNL215".
-const FAILOVER_PORTS = [8001, 8002, 8003];
+const FAILOVER_PORTS = [8101, 8001, 8002, 8003];     // 8101 = .NET server (IIS site AssetTrackNet)
 let activeUrl = null;
 function candidates() {
   const list = [];

@@ -24,7 +24,7 @@ async function probe(base, ms = 3500) {
   catch (e) { return null; } finally { clearTimeout(t); }
 }
 /** Try every address x port at once; returns the ones that answered, fastest first. */
-export async function probeAll(addresses, ports = [80, 8001, 8002, 8003]) {
+export async function probeAll(addresses, ports = [80, 8101, 8001, 8002, 8003]) {
   const bases = []; addresses.forEach((a) => ports.forEach((p) => bases.push(`http://${a}${p === 80 ? '' : ':' + p}`)));
   return (await Promise.all(bases.map((b) => probe(b)))).filter(Boolean).sort((x, y) => x.ms - y.ms);
 }
@@ -44,7 +44,7 @@ export function ServerCard({ toast, onSaved }) {
     if (!j) return toast('Not an AssetTrack server QR - tray icon › HHT setup QR on the server PC', 'err');
     setBusy(true); setTest({ busy: true });
     try {
-      const ok = await probeAll(j.a, j.ports || [80, 8001, 8002, 8003]);
+      const ok = await probeAll(j.a, j.ports || [80, 8101, 8001, 8002, 8003]);
       const hosts = []; ok.forEach((o) => { const h = o.base.replace(/^https?:\/\//, '').replace(/:\d+$/, ''); if (!hosts.includes(h)) hosts.push(h); });
       j.a.filter((a) => /[a-z]/i.test(a) && a.includes('.') && !hosts.includes(a)).forEach((a) => hosts.push(a));   // domain name kept as a backup
       await setServer(hosts.join(', ') || j.a.join(', '));

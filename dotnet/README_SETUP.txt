@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.39 (first admin sign-in on the server fixed)
+Version 2.0.0-alpha.40 (HHT app included; HHT setup QR uses port 8101)
 
 FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
@@ -107,3 +107,9 @@ What's new in 2.0.0-alpha.38
 What's new in 2.0.0-alpha.39
 - Fixed: first admin sign-in message pointed to http://localhost:8001 (old port) - now shows this server's own port (8101)
 - Fixed: on the server PC, opening the server by its own name / IP (e.g. http://aischnawip2:8101) now counts as "on the server"
+
+What's new in 2.0.0-alpha.40
+- HHT app APK included (folder apk). Setup puts it in site\apk - each HHT: Settings > Update app installs it from this server
+- Fixed: the HHT setup QR (sign-in page > HHT setup QR) listed ports 80 / 8001-8003, not 8101 where this server runs.
+  It now lists the port the server really answers on (also in the customer HHT pairing QR)
+- HHT 2.24.0: also tries port 8101 when only the server name is typed

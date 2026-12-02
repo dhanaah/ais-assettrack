@@ -53,6 +53,8 @@ timeout /t 3 /nobreak >nul
 if not exist "%SITE%" mkdir "%SITE%"
 robocopy "%T%\publish" "%SITE%" /E /NFL /NDL /NJH /NJS /NP /XF pallet.db pallet.db-* secret.key appsettings.json >nul
 if not exist "%SITE%\appsettings.json" copy /y "%T%\publish\appsettings.json" "%SITE%\appsettings.json" >nul
+REM HHT app: the APK in this package goes to site\apk - the HHT "Update app" downloads it from here (older APKs kept)
+if exist "%SRC%apk\*.apk" robocopy "%SRC%apk" "%SITE%\apk" *.apk /NFL /NDL /NJH /NJS /NP >nul
 icacls "%SITE%" /grant "IIS AppPool\%POOL%":(OI)(CI)M /T /Q >nul
 "%APPCMD%" list site /name:%POOL% >nul 2>&1 || "%APPCMD%" add site /name:%POOL% /physicalPath:"%SITE%" /bindings:http/*:%PORT%: >nul
 REM the site always points at THIS folder (an older setup folder may have made the site, or been deleted)

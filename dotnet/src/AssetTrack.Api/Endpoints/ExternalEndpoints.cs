@@ -138,10 +138,12 @@ public static class ExternalEndpoints
         Add(Dns.GetHostName());
         return o;
     }
-    static int[] Ports(IConfiguration conf) => ((conf["AssetTrack:ServerPorts"] ?? Environment.GetEnvironmentVariable("PALLET_SERVER_PORTS") ?? "").Replace(';', ',').Split(',')
-        .Select(x => int.TryParse(x.Trim(), out var n) ? n : 0).Where(n => n > 0).ToArray()) is { Length: > 0 } p ? p : [80, 8001, 8002, 8003];
+    // ports put in the HHT setup / pairing QR: the setting, else the port this server answers on (8101 for the .NET site) and 80
+    static int[] Ports(IConfiguration conf, int? current = null) => ((conf["AssetTrack:ServerPorts"] ?? Environment.GetEnvironmentVariable("PALLET_SERVER_PORTS") ?? "").Replace(';', ',').Split(',')
+        .Select(x => int.TryParse(x.Trim(), out var n) ? n : 0).Where(n => n > 0).ToArray()) is { Length: > 0 } p ? p
+        : new[] { current ?? 8101, 8101, 80 }.Where(n => n > 0).Distinct().ToArray();
     public static List<string> LanAddressesPublic(IConfiguration c) => LanAddresses(c);
-    public static int[] PortsPublic(IConfiguration c) => Ports(c);
+    public static int[] PortsPublic(IConfiguration c, int? current = null) => Ports(c, current);
     static string B64Url(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static void Map(WebApplication app)
@@ -374,7 +376,7 @@ public static class ExternalEndpoints
             var d = new CustomerDevice { CustomerId = c.Id, Label = body.label.Trim(), KeyPrefix = key[..8], KeyHash = AuthService.HashPw(key), CreatedBy = p.User.UserId };
             db.CustomerDevices.Add(d); await db.SaveChangesAsync();
             var lan = LanAddresses(conf); var wan = (conf["AssetTrack:PublicApiUrl"] ?? Environment.GetEnvironmentVariable("PALLET_PUBLIC_API_URL") ?? "").Trim().TrimEnd('/');
-            var text = "AISCUST1|" + B64Url(JsonSerializer.Serialize(new { v = 1, p = c.PlantCode, c = c.Code, n = c.Name, k = key, d = d.Label, i = d.Id, s = auth.DeviceSignKey(d.Id), lan, ports = Ports(conf), wan }));
+            var text = "AISCUST1|" + B64Url(JsonSerializer.Serialize(new { v = 1, p = c.PlantCode, c = c.Code, n = c.Name, k = key, d = d.Label, i = d.Id, s = auth.DeviceSignKey(d.Id), lan, ports = Ports(conf, ctx.Request.Host.Port ?? (ctx.Request.IsHttps ? 443 : 80)), wan }));
             var svg = new SvgQRCode(new QRCodeGenerator().CreateQrCode(text, QRCodeGenerator.ECCLevel.L)).GetGraphic(4, "#0f172a", "#ffffff");
             auth.Audit(p, "CUSTOMER_HHT_PAIR", "customer", $"{c.Code}@{c.PlantCode}", ctx, c.PlantCode, newValue: new { device = d.Label }); await db.SaveChangesAsync();
             return Results.Ok(new { id = d.Id, label = d.Label, pairing = text, qr_svg = svg, lan, wan, note = "Scan this QR on the customer's HHT (Login screen > Customer device). Shown once." });

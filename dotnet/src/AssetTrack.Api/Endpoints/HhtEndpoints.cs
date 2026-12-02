@@ -170,9 +170,9 @@ public static class HhtEndpoints
             return Results.File(f.FullName, "application/vnd.android.package-archive", f.Name);
         });
 
-        app.MapGet("/hht-setup", (IConfiguration conf) =>
+        app.MapGet("/hht-setup", (IConfiguration conf, HttpContext ctx) =>
         {
-            var lan = ExternalEndpoints.LanAddressesPublic(conf); var ports = ExternalEndpoints.PortsPublic(conf);
+            var lan = ExternalEndpoints.LanAddressesPublic(conf); var ports = ExternalEndpoints.PortsPublic(conf, ctx.Request.Host.Port ?? (ctx.Request.IsHttps ? 443 : 80));
             var text = "AISSRV1|" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { v = 1, a = lan, ports, ver = Program.Version }))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
             var svg = new SvgQRCode(new QRCodeGenerator().CreateQrCode(text, QRCodeGenerator.ECCLevel.M)).GetGraphic(7, "#0f172a", "#ffffff");
             var addrs = string.Concat(lan.Select(a => $"<li><code>{System.Net.WebUtility.HtmlEncode(a)}</code></li>"));
