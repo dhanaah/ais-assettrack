@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.36 (setup works on a slow / proxied internet line)
+Version 2.0.0-alpha.37 (setup uses the Hosting Bundle already on the server)
 
 FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
@@ -94,3 +94,7 @@ What's new in 2.0.0-alpha.36
 - Setup: Hosting Bundle download waits up to 30 minutes, uses the server's proxy, then retries with Windows BITS and curl
 - Setup: a dotnet-hosting-win.exe placed in the setup folder is installed without any download
 - Setup: if the download still fails but IIS already has a .NET module and the .NET 10 runtime is on the server, setup carries on
+
+What's new in 2.0.0-alpha.37
+- Fixed: setup tried to download the .NET Hosting Bundle again although it was already installed.
+  Now: IIS .NET module + .NET 10 on the server = "already installed", nothing is downloaded.

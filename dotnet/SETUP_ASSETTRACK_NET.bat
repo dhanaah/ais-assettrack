@@ -27,9 +27,12 @@ if errorlevel 1 (
   echo       installing .NET 10 SDK - please wait ...
   "%T%\sdk.exe" /install /quiet /norestart || (echo SDK install failed & pause & exit /b 1)
 ) else (echo       SDK already installed)
-REM install the .NET 10 Hosting Bundle once, even when an older .NET hosting module is already on the server (other IIS apps keep theirs)
+REM Hosting Bundle: already there when IIS has the .NET hosting module and .NET 10 is on the server - then nothing is downloaded
+set "HAVEHB="
+if exist "%ProgramData%\AIS_AssetTrack\hosting10.done" set "HAVEHB=1"
+reg query "HKLM\SOFTWARE\Microsoft\IIS Extensions\IIS AspNetCore Module V2" >nul 2>&1 && dotnet --list-runtimes 2>nul | findstr /c:"Microsoft.AspNetCore.App 10." >nul && set "HAVEHB=1"
 ver >nul
-if exist "%ProgramData%\AIS_AssetTrack\hosting10.done" (echo       Hosting Bundle already installed) else (call :hosting)
+if defined HAVEHB (echo       Hosting Bundle already installed) else (call :hosting)
 if errorlevel 1 exit /b 1
 
 echo.
