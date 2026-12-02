@@ -95,6 +95,14 @@ public class AuthTests : IDisposable
     }
 
     [Fact]
+    public async Task New_console_page_opens()
+    {
+        var r = await c.GetAsync("/app/");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("AssetTrack", await r.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Web_console_login_without_app_version_is_allowed()
     {
         var r = await Login("py.user", "Python@1234", "WEB", null);   // the web console sends device_id WEB and no app_version (as Python: no version = ok)
