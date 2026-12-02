@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- AIS AssetTrack web - Asahi India Glass Ltd. Developed by DT -->
+<!-- AIS AssetTrack web - Asahi India Glass Ltd. Developed by RYZ Systems -->
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -65,7 +65,7 @@ pre{background:rgba(255,255,255,.6);padding:10px;border-radius:10px;white-space:
 @media (prefers-color-scheme:dark){.dd .menu{background:rgba(17,24,39,.95)}}
 .chk{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:8px;font-weight:400;margin:4px 0;text-transform:none;letter-spacing:0;font-size:13px}.chk input{width:auto!important;flex:0 0 auto;margin:0}
 input[type=checkbox],input[type=radio]{min-width:0;width:16px;height:16px;padding:0;accent-color:#1e3a8a}
-/* Neon theme (header button ◐): near-black glass, one violet accent that glows. Saved per browser. Developed by DT */
+/* Neon theme (header button ◐): near-black glass, one violet accent that glows. Saved per browser. Developed by RYZ Systems */
 body.neon{--fg:#f4f4f5;--mute:#a1a1aa;--glass:rgba(24,25,32,.88);--glass2:rgba(14,15,19,.82);--edge:rgba(168,85,247,.28);--line:rgba(255,255,255,.07);--shadow:0 0 18px rgba(168,85,247,.16),0 10px 30px rgba(0,0,0,.45);--accent:#c084fc;--accent-d:#d8b4fe;--info-2:rgba(168,85,247,.18);--grey-2:rgba(148,163,184,.14);
  background:#0b0b10;background-image:radial-gradient(1000px 600px at -10% -10%,rgba(126,34,206,.35) 0%,transparent 60%),radial-gradient(800px 500px at 110% 0%,rgba(34,211,238,.08) 0%,transparent 55%),radial-gradient(900px 600px at 50% 120%,rgba(217,70,239,.18) 0%,transparent 55%)}
 body.neon header{background:linear-gradient(90deg,rgba(20,12,36,.95),rgba(59,7,100,.92) 55%,rgba(126,34,206,.9));box-shadow:0 0 24px rgba(168,85,247,.35);border-bottom:1px solid rgba(168,85,247,.4)}
@@ -105,7 +105,7 @@ button.d.sm,button.s.sm{padding:3px 9px;font-size:11.5px}.acts{display:inline-fl
 <header><img src="/static/icon-on-dark.png" alt="AIS" style="height:46px"><img src="/static/wordmark-on-dark.png" alt="AssetTrack" style="height:38px"><small id="who"></small><span class="sp"></span><span id="upd" title="Data refreshes automatically every 30 seconds while you are not editing"></span><span id="clock"></span><small id="ver"></small><a id="apk" href="#" style="display:none;color:#fff;font-size:12.5px;margin-left:10px;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:999px;text-decoration:none">📱 HHT app</a><button id="theme" title="Theme: Glass / Neon (saved in this browser)">◐ Neon</button><button class="s" id="logout" style="display:none">Logout</button></header>
 <nav id="nav" style="display:none"></nav>
 <main id="main"></main>
-<footer id="foot">AIS AssetTrack · Asahi India Glass Ltd. · <span id="credit">Developed by DT · </span><span id="ver2"></span></footer>
+<footer id="foot">AIS AssetTrack · Asahi India Glass Ltd. · <span id="credit">Developed by RYZ Systems · </span><span id="ver2"></span></footer>
 <div id="msg"></div>
 <script>
 (function(){const set=n=>{document.body.classList.toggle('neon',n);const b=document.getElementById('theme');if(b)b.textContent=n?'◐ Glass':'◐ Neon'};let n=false;try{n=localStorage.getItem('theme')==='neon'}catch(e){}set(n);document.getElementById('theme').onclick=()=>{n=!n;set(n);try{localStorage.setItem('theme',n?'neon':'glass')}catch(e){}}})();
@@ -119,7 +119,7 @@ verCheck();setInterval(verCheck,60000);document.addEventListener('visibilitychan
 const $=s=>document.querySelector(s);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // text into HTML (chart tips: names can come from GCS files)
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const ev in a.on)e.addEventListener(ev,a.on[ev]);else if(k==='html')e.innerHTML=a[k];else if(k in e&&k!=='style')e[k]=a[k];else e.setAttribute(k,a[k])}c.flat().forEach(x=>e.append(x instanceof Node?x:document.createTextNode(x??'')));return e};
 function msg(t,err){const m=$('#msg');m.textContent=t;m.className=err?'err':'';m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',err?6000:3000)}
-// print / download in a new tab: a 2-minute ticket goes in the link, never the sign-in token. Developed by DT
+// print / download in a new tab: a 2-minute ticket goes in the link, never the sign-in token. Developed by RYZ Systems
 async function openT(url){const w=window.open('about:blank');try{const r=await api('/auth/ticket',{method:'POST'});const u=url+(url.includes('?')?'&':'?')+'tok='+encodeURIComponent(r.ticket);if(w)w.location.href=u;else window.open(u)}catch(x){if(w)w.close();msg(x.message,1)}}
 async function api(path,opt={}){const o={method:opt.method||'GET',headers:{'X-Device-Id':'WEB-'+(navigator.userAgent.match(/(Chrome|Edg|Firefox)\/\d+/)||['browser'])[0].replace('/','')}};if(T)o.headers.Authorization='Bearer '+T;if(opt.body instanceof FormData)o.body=opt.body;else if(opt.body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(opt.body)}
  const r=await fetch(API+path,o);if(r.status===401){logout();throw new Error('Login required')}const j=await r.json().catch(()=>({}));if(!r.ok){throw new Error(j.detail?(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail)):r.statusText)}return j}
@@ -379,7 +379,7 @@ async function slips(m){
  async function act(p,b={}){try{const r=await api(p,{method:'POST',body:b});msg(r.gcs_message||('Closed: received '+r.received+', short '+(r.short||[]).length));load()}catch(x){msg(x.message,1)}}
  m.append(h('div',{className:'card'},h('h2',{},'Return slips'),list));load()}
 async function slipDetail(no){const r=await api('/slips/'+no);$('#main').prepend(h('div',{className:'card'},h('h2',{},'Slip '+no,' ',pill(r.slip.status),' ',h('button',{className:'s',on:{click:e=>e.target.closest('.card').remove()}},'close')),table([['Pallet','pallet_no'],['Declared',r=>r.declared?'✓':''],['Received',r=>r.received?'✓':''],['Exception',r=>r.exception?pill(r.exception):''],['Resolved',r=>r.resolved?'✓':'']],r.lines,l=>l.exception&&!l.resolved&&can('RECONCILE_CLOSE')?h('button',{className:'s',on:{click:async()=>{await api(`/slips/${no}/resolve/${l.pallet_no}`,{method:'POST'});slipDetail(no)}}},'Resolve'):''),slipDoc(no,r)));window.scrollTo(0,0)}
-// Option B: customer's manual document - pallets read from the photo vs received at the yard, and the photos. Developed by DT
+// Option B: customer's manual document - pallets read from the photo vs received at the yard, and the photos. Developed by RYZ Systems
 function slipDoc(no,r){const d=r.doc,ph=JSON.parse(r.slip.doc_photos||'[]');if(!d&&!ph.length)return '';const box=h('div',{style:'margin-top:10px'},h('h3',{},'Customer document (photo)'),d?h('p',{},`Pallet numbers read: ${d.doc_qty??'-'} · customer total ${d.doc_total??'-'} · count entered ${d.declared_qty} · received at yard ${d.received}`):'',d&&d.by_type.some(x=>x.doc_qty!=null)?h('p',{},h('b',{},'By type (received / document): '),d.by_type.map(x=>`${x.type} ${x.received}/${x.doc_qty??'-'}`).join(' · ')):'',d&&d.on_doc_not_received.length?h('p',{},h('b',{},'On the document, not received: '),d.on_doc_not_received.join(', ')):'',d&&d.received_not_on_doc.length?h('p',{},h('b',{},'Received, not on the document: '),d.received_not_on_doc.join(', ')):'',d&&d.unread.length?h('p',{className:'muted'},'Not recognised on the document: '+d.unread.join(', ')):'');const imgs=h('div',{style:'display:flex;gap:10px;flex-wrap:wrap'});box.append(imgs);ph.forEach((_,i)=>fetch(`${API}/slips/${encodeURIComponent(no)}/doc-photo/${i+1}`,{headers:{Authorization:'Bearer '+T}}).then(x=>x.blob()).then(b=>{const u=URL.createObjectURL(b);imgs.append(h('a',{href:u,target:'_blank'},h('img',{src:u,style:'max-width:260px;max-height:360px;border:1px solid #cbd5e1;border-radius:6px'})))}));return box}
 
 async function delMaster(kind,key,label,q=''){if(!confirm(`Delete ${label}?\n\nIf it was already used (pick lists, gate passes, pallets) it is set INACTIVE instead, so history stays correct.`))return;
@@ -564,7 +564,7 @@ async function gcsinbox(m){
   x.status==='OPEN'&&canRm?h('button',{className:'d sm',on:{click:async()=>{if(!confirm('Remove GCS '+x.gcs_no+' ('+(x.vehicle_no||'no vehicle')+') from the queue?\nPallets already scanned onto it are released. The GCS can come back only if its file is dropped again.'))return;try{await api(`/picklists/${x.picklist_no}/cancel`,{method:'POST'});msg('GCS '+x.gcs_no+' removed from the queue');render()}catch(e){msg(e.message,1)}}}},'Remove'):''):'')))}
 
 async function pdiMatch(no,box,auto){
- // Dispatch Bench PDI check sheet <-> GCS, card by card (Developed by DT). Live: refreshed every 15 s while open on the page.
+ // Dispatch Bench PDI check sheet <-> GCS, card by card (Developed by RYZ Systems). Live: refreshed every 15 s while open on the page.
  clearTimeout(box._live);if(auto&&(!document.body.contains(box)||document.hidden)){if(document.body.contains(box))box._live=setTimeout(()=>pdiMatch(no,box,1),15000);return}
  let r;try{r=await api(`/picklists/${no}/pdi-match`)}catch(e){return auto?null:msg(e.message,1)}
  box._live=setTimeout(()=>pdiMatch(no,box,1),15000);

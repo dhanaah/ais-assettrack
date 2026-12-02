@@ -8,6 +8,7 @@ t = (await post('/api/v1/auth/change-password', { old_password: 'Admin@123', new
 const b = await chromium.launch();
 const pg = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 pg.on('pageerror', e => console.log('PAGE ERROR', e.message));
+pg.on('response', r => { if (r.status() >= 400) console.log('HTTP', r.status(), r.request().method(), r.url()); });
 pg.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
 await pg.goto(base + '/'); await pg.waitForTimeout(1500);
 await pg.screenshot({ path: `${out}/web_01_login.png` });
