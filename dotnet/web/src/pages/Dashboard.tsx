@@ -25,8 +25,7 @@ export default function Dashboard({ me, nav }: { me: Me; nav: Nav }) {
   if (!d) return <div className="empty">Loading dashboard…</div>;
   const k = d.kpis, tr: Json[] = d.trend ?? [];
   const disp = tr.map(x => x.dispatched as number), ret = tr.map(x => x.returned as number);
-  const wk = (a: number[]) => a.length >= 2 ? a[a.length - 1] - a[a.length - 2] : null;
-
+  
   return <>
     <div className="row" style={{ marginBottom: 14 }}>
       {!me.plant && <label className="f" title="Central users see all plants; pick one to narrow every tile and chart">Plant
@@ -39,11 +38,11 @@ export default function Dashboard({ me, nav }: { me: Me; nav: Nav }) {
 
     <div className="kpis">
       <Kpi l="Pallets" v={k.total} c="var(--blue)" d={`${n(k.home)} at home plant`} spark={disp} click={() => nav('pallets')} hint="All active pallets (discontinued not counted)" />
-      <Kpi l="At customers" v={k.at_customer} c="var(--violet)" d={delta(wk(disp), 'dispatched')} spark={disp} hint="At or returning from customers" click={() => nav('pallets', 'AT_CUSTOMER')} />
+      <Kpi l="At customers" v={k.at_customer} c="var(--violet)" d={disp.length >= 2 ? `${n(disp[disp.length - 1])} dispatched this week · ${n(disp[disp.length - 2])} last week` : ''} spark={disp} hint="At or returning from customers" click={() => nav('pallets', 'AT_CUSTOMER')} />
       <Kpi l="Over holding days" v={k.overdue} c="var(--red)" d="past the customer's holding limit" hint="Customer holding limit, else the plant default" warn={k.overdue > 0} />
       <Kpi l="In transit" v={k.in_transit} c="var(--green)" d={`${n(k.away_plants)} at other plants`} hint="Between AIS plants" />
       <Kpi l="Open pick lists" v={k.open_picklists} c="var(--amber)" d={`${n(k.open_slips)} open return slips`} hint="Pick lists not yet dispatched or cancelled" />
-      <Kpi l="Returned (week)" v={ret[ret.length - 1] ?? 0} c="var(--orange)" d={delta(wk(ret), 'returned')} spark={ret} hint="Pallets back home this week" />
+      <Kpi l="Returned (week)" v={ret[ret.length - 1] ?? 0} c="var(--orange)" d={ret.length >= 2 ? `this week so far · ${n(ret[ret.length - 2])} last week` : ''} spark={ret} hint="Pallets back home this week (Monday to now)" />
     </div>
 
     <div className="grid g2">
@@ -90,7 +89,6 @@ export default function Dashboard({ me, nav }: { me: Me; nav: Nav }) {
 }
 
 const sw = (c: string): React.CSSProperties => ({ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: c, marginRight: 6 });
-const delta = (v: number | null, what: string) => v === null ? '' : v === 0 ? `same ${what} as last week` : `${v > 0 ? '+' : ''}${v} ${what} vs last week`;
 
 function Kpi({ l, v, c, d, spark, hint, click, warn }: { l: string; v: number; c: string; d?: string; spark?: number[]; hint?: string; click?: () => void; warn?: boolean }) {
   return <div className="kpi" style={{ ['--c' as string]: c, cursor: click ? 'pointer' : 'default' }} title={hint} onClick={click}>

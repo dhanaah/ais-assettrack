@@ -29,6 +29,6 @@ for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['time
 }
 await pg.goto(base + '/app/#/dash'); await pg.waitForTimeout(1500); await pg.keyboard.press('Control+k'); await pg.keyboard.type('SCREEN'); await pg.waitForTimeout(1200);
 await pg.screenshot({ path: `${out}/new_ctrl_k.png` });
-await pg.keyboard.press('Escape'); await pg.evaluate(() => { localStorage.setItem('at-theme', 'dark'); }); await pg.goto(base + '/app/#/dash'); await pg.waitForTimeout(2000);
+await pg.keyboard.press('Escape'); await pg.locator('button.chip', { hasText: '☾' }).click(); await pg.waitForTimeout(1200);
 await pg.screenshot({ path: `${out}/new_dashboard_dark.png` });
 await b.close();
