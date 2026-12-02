@@ -55,6 +55,8 @@ robocopy "%T%\publish" "%SITE%" /E /NFL /NDL /NJH /NJS /NP /XF pallet.db pallet.
 if not exist "%SITE%\appsettings.json" copy /y "%T%\publish\appsettings.json" "%SITE%\appsettings.json" >nul
 icacls "%SITE%" /grant "IIS AppPool\%POOL%":(OI)(CI)M /T /Q >nul
 "%APPCMD%" list site /name:%POOL% >nul 2>&1 || "%APPCMD%" add site /name:%POOL% /physicalPath:"%SITE%" /bindings:http/*:%PORT%: >nul
+REM the site always points at THIS folder (an older setup folder may have made the site, or been deleted)
+"%APPCMD%" set vdir "%POOL%/" /physicalPath:"%SITE%" >nul
 "%APPCMD%" set app "%POOL%/" /applicationPool:%POOL% >nul
 "%APPCMD%" start apppool /apppool.name:%POOL% >nul 2>&1
 "%APPCMD%" start site /site.name:%POOL% >nul 2>&1

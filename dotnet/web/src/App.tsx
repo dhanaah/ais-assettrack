@@ -23,7 +23,7 @@ export type Me = { user_id: string; name: string; plant: string | null; roles: s
 export const can = (me: Me, ...p: string[]) => p.some(x => me.perms.includes(x));
 export type Nav = (page: string, arg?: string) => void;
 export { TABS, canOpen } from './tabs';
-export const VERSION = '2.0.0-alpha.37';
+export const VERSION = '2.0.0-alpha.38';
 
 function readHash(): [string, string | undefined] {
   const [p, a] = location.hash.replace(/^#\/?/, '').split('/');

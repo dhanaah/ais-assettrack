@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.37 (setup uses the Hosting Bundle already on the server)
+Version 2.0.0-alpha.38 (site always points at the folder you run setup from)
 
 FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
@@ -98,3 +98,8 @@ What's new in 2.0.0-alpha.36
 What's new in 2.0.0-alpha.37
 - Fixed: setup tried to download the .NET Hosting Bundle again although it was already installed.
   Now: IIS .NET module + .NET 10 on the server = "already installed", nothing is downloaded.
+
+What's new in 2.0.0-alpha.38
+- Fixed: when the AssetTrackNet IIS site was made by an older setup folder (e.g. alpha.1), the site kept pointing at that
+  old folder (HTTP Error 500.19, 0x80070003 "Cannot read configuration file"). Setup now always points the site at the
+  folder it runs from.
