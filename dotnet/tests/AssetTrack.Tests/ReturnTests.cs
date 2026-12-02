@@ -58,6 +58,24 @@ public class ReturnTests : IDisposable
     }
 
     [Fact]
+    public async Task Slip_exception_line_can_be_resolved()
+    {
+        await Admin();
+        using (var s = app.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            db.ReturnSlips.Add(new ReturnSlip { SlipNo = "RS-T-1", PlantCode = "AAC", CustomerCode = "C1", Status = "RECEIVING" });
+            db.ReturnSlipLines.Add(new ReturnSlipLine { SlipNo = "RS-T-1", PalletNo = "P-X1", Declared = false, Received = true, Exception = "NOT_DECLARED" });
+            db.SaveChanges();
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, "/api/v1/slips/RS-T-1/resolve/P-NONE", hht: false)).StatusCode);
+        var r = await Send(HttpMethod.Post, "/api/v1/slips/RS-T-1/resolve/P-X1", hht: false);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var s2 = app.Services.CreateScope();
+        Assert.True(s2.ServiceProvider.GetRequiredService<AppDb>().ReturnSlipLines.Single(x => x.PalletNo == "P-X1").Resolved);
+    }
+
+    [Fact]
     public async Task Option_b_slip_at_the_in_gate()
     {
         await Admin();

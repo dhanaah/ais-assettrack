@@ -12,9 +12,10 @@ export const setToken = (t: string | null) => { try { if (t) localStorage.setIte
 export async function api<T = Json>(path: string, opt: { method?: string; body?: unknown } = {}): Promise<T> {
   const h: Record<string, string> = { 'X-Device-Id': 'WEB-' + (navigator.userAgent.match(/(Chrome|Edg|Firefox)\/\d+/)?.[0] ?? 'Browser').replace('/', '') };
   const t = token(); if (t) h.Authorization = 'Bearer ' + t;
-  if (opt.body !== undefined) h['Content-Type'] = 'application/json';
+  const form = opt.body instanceof FormData;
+  if (opt.body !== undefined && !form) h['Content-Type'] = 'application/json';
   let r: Response;
-  try { r = await fetch(API + path, { method: opt.method ?? 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body) }); }
+  try { r = await fetch(API + path, { method: opt.method ?? 'GET', headers: h, body: opt.body === undefined ? undefined : form ? (opt.body as FormData) : JSON.stringify(opt.body) }); }
   catch { throw new ApiError(0, 'Server not reachable - check the network and try again'); }
   const txt = await r.text(); let j: Json = null; try { j = txt ? JSON.parse(txt) : null; } catch { j = { detail: txt }; }
   if (r.status === 401 && t) { setToken(null); onLogout(); }
@@ -32,3 +33,19 @@ export function fmt(d?: string | null, withYear = true) {
 export const time = (d?: string | null) => (String(d ?? '').match(/[T ](\d{2}:\d{2})/)?.[1] ?? '');
 export const daysSince = (d?: string | null) => d ? Math.max(0, Math.floor((Date.now() - new Date(String(d).slice(0, 10)).getTime()) / 86400000)) : 0;
 export const n = (v: unknown) => (typeof v === 'number' ? v : Number(v ?? 0)).toLocaleString('en-IN');
+
+/** Opens a print / PDF / Excel link with a 2-minute ticket - the sign-in token never goes in a link. */
+export async function openT(url: string, newTab = true) {
+  const w = newTab ? window.open('about:blank') : null;
+  try {
+    const t = await api<Json>('/auth/ticket', { method: 'POST' });
+    const u = url + (url.includes('?') ? '&' : '?') + 'tok=' + encodeURIComponent(t.ticket);
+    if (w) w.location.href = u; else location.href = u;
+  } catch (e) { w?.close(); throw e; }
+}
+/** Image / file behind the sign-in (e.g. return slip document photos) as an object URL. */
+export async function blobUrl(path: string) {
+  const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + (token() ?? '') } });
+  if (!r.ok) throw new ApiError(r.status, r.statusText);
+  return URL.createObjectURL(await r.blob());
+}

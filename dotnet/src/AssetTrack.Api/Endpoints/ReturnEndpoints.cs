@@ -23,6 +23,17 @@ public static class ReturnEndpoints
             return Results.Ok((await q.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync()).Select(Row.Of));
         });
 
+        // exception line accepted by the plant (as Python resolve_line)
+        g.MapPost("/slips/{no}/resolve/{pallet_no}", async (string no, string pallet_no, string? remarks, HttpContext ctx, AppDb db, AuthService auth) =>
+        {
+            var p = await auth.Current(ctx); p.Require("RECONCILE_CLOSE");
+            var l = await db.ReturnSlipLines.FirstOrDefaultAsync(x => x.SlipNo == no && x.PalletNo == pallet_no) ?? throw new ApiError(404, "Line not found");
+            if (await db.ReturnSlips.FindAsync(no) is { } sl) p.RequirePlant(sl.PlantCode);
+            l.Resolved = true;
+            auth.Audit(p, "EXCEPTION_RESOLVE", "slip_line", $"{no}/{pallet_no}", ctx, newValue: new { remarks });
+            await db.SaveChangesAsync();
+            return Results.Ok(new { ok = true });
+        });
         g.MapGet("/slips/{no}", async (string no, HttpContext ctx, AppDb db, AuthService auth, Slips slips) =>
         {
             var p = await auth.Current(ctx);

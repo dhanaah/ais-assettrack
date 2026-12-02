@@ -8,20 +8,29 @@ import Search from './Search';
 import Gcs from './pages/Gcs';
 import Tower from './pages/Tower';
 import Users from './pages/Users';
+import PickLists from './pages/PickLists';
+import PdiStatus from './pages/PdiStatus';
+import Stock from './pages/Stock';
+import Slips from './pages/Slips';
 
-export type Me = { user_id: string; name: string; plant: string | null; roles: string[]; perms: string[]; must_change_pw: boolean };
+export type Me = { user_id: string; name: string; plant: string | null; roles: string[]; perms: string[]; must_change_pw: boolean; picklist_source?: string };
+export const can = (me: Me, ...p: string[]) => p.some(x => me.perms.includes(x));
 export type Nav = (page: string, arg?: string) => void;
 // [page, label, hint, permissions (any one opens the tab; none = everyone)]
 const TABS: [string, string, string, string[]?][] = [
   ['dash', 'Dashboard', 'Pallet position, customer holding and live activity'],
   ['gcs', 'GCS inbox · PDI match', 'Open GCS with Bench trip, PDI result and loading', ['INTEGRATION_CONFIG', 'REPORTS_ALL', 'LOGISTICS_APPROVE', 'CHALLAN_REQUEST', 'PDI_CHECK', 'REPORTS_PLANT']],
+  ['picklists', 'Pick lists', 'Bench / GCS / empty-return pick lists, challan, approval, documents'],
+  ['pdi', 'PDI status', 'QA results per LPN and the EBS transfers'],
   ['pallets', 'Pallets', 'Find any pallet - click one to see its timeline'],
   ['timeline', 'Pallet timeline', 'Every movement of one pallet, newest first'],
+  ['stock', 'WMS stock & LPN', 'Stock age, upload, reservations, LPN search'],
+  ['slips', 'Return slips', 'Empty pallets back from customers'],
   ['tower', 'Plant control tower', 'Every plant on one screen'],
   ['users', 'Users', 'Users, roles, unlock', ['PLANT_USERS_ADMIN', 'USER_ADMIN', 'INTEGRATION_CONFIG']],
 ];
 export const canOpen = (me: Me, t: (typeof TABS)[number]) => !t[3] || t[3].some(p => me.perms.includes(p));
-export const VERSION = '2.0.0-alpha.31';
+export const VERSION = '2.0.0-alpha.32';
 
 function readHash(): [string, string | undefined] {
   const [p, a] = location.hash.replace(/^#\/?/, '').split('/');
@@ -93,7 +102,11 @@ export default function App() {
             : page === 'timeline' ? <Timeline palletNo={arg} nav={nav} />
             : page === 'gcs' ? <Gcs me={me} nav={nav} />
             : page === 'tower' ? <Tower me={me} nav={nav} />
-            : page === 'users' && canOpen(me, TABS[5]) ? <Users me={me} />
+            : page === 'picklists' ? <PickLists me={me} nav={nav} />
+            : page === 'pdi' ? <PdiStatus me={me} nav={nav} picklist={arg} />
+            : page === 'stock' ? <Stock me={me} />
+            : page === 'slips' ? <Slips me={me} />
+            : page === 'users' && canOpen(me, TABS.find(t => t[0] === 'users')!) ? <Users me={me} />
             : <Dashboard me={me} nav={nav} />}
         </main>
       </>}

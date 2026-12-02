@@ -1,6 +1,6 @@
 // GCS · PDI match: open GCS (gate pass) pick lists with Bench trip, PDI result, loading progress and gate status. Developed by RYZ Systems
 import { Fragment, useEffect, useState } from 'react';
-import { api, Json, fmt } from '../api';
+import { api, Json, fmt, openT } from '../api';
 import type { Me, Nav } from '../App';
 import { statusBadge } from './Pallets';
 import { toast } from '../App';
@@ -80,9 +80,6 @@ function Cards({ m }: { m: Json }) {
   </div>;
 }
 
-async function pdf(no: string, kind: 'gcs' | 'pdi-sheet') {
-  try { const t = await api<Json>('/auth/ticket', { method: 'POST' }); window.open(`/api/v1/picklists/${encodeURIComponent(no)}/${kind}.pdf?tok=${encodeURIComponent(t.ticket)}`, '_blank'); }
-  catch (e) { toast((e as Error).message, true); }
-}
+const pdf = (no: string, kind: 'gcs' | 'pdi-sheet') => openT(`/api/v1/picklists/${encodeURIComponent(no)}/${kind}.pdf`).catch(e => toast(e.message, true));
 
 const pq = (p?: string | null, q?: number | null) => p || q ? `${p ?? '-'} · ${q ?? '-'}` : '–';

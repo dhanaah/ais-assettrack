@@ -43,6 +43,19 @@ public static class DemoData
             for (var c = 0; c < 6; c++)
                 db.GcsLpns.Add(new GcsLpn { PicklistNo = no, LpnNo = $"P1026{6600000 + 100 * i + c}", PalletRef = $"RW-{810 + c}", InvoiceNo = $"INV{2600 + i}" });
         }
+        // parts dispatch waiting for PDI, LPN stock, a return slip with exceptions
+        db.PickLists.Add(new PickList { PicklistNo = "PL-AAC-30017", PlantCode = "AAC", CustomerCode = "HMIL", PartNo = "FG.4410-W", PartQty = 240, Qty = 4, Status = "PDI_PENDING", DispatchType = "CUSTOMER", PoNumber = "PO-77120", Source = "BENCH", ExtRef = "D-8812", CreatedAt = now.AddHours(-3) });
+        for (var i = 0; i < 12; i++)
+        {
+            var st = i < 4 ? "PICKED" : i < 6 ? "RESERVED" : "AVAILABLE";
+            db.Lpns.Add(new Lpn { LpnNo = $"L26{70100 + i}", PlantCode = "AAC", PartNo = i % 3 == 0 ? "FG.4410-W" : "FG.5120-B", Qty = 60, Subinventory = "FG WH OE", Locator = $"R{i % 4 + 1}.{i % 3 + 1}", PalletNo = $"AIS-AAC-RW-{4210 + i:D7}",
+                Status = st, ReservedFor = st != "AVAILABLE" ? "PL-AAC-30017" : null, ReservedAt = st != "AVAILABLE" ? now.AddHours(-3) : null, PicklistNo = st == "PICKED" ? "PL-AAC-30017" : null, WmsSeenAt = now.AddHours(-2), WmsMissing = i == 5 });
+            if (i < 4) db.PickListLpns.Add(new PickListLpn { PicklistNo = "PL-AAC-30017", LpnNo = $"L26{70100 + i}", PalletNo = $"AIS-AAC-RW-{4210 + i:D7}", PartNo = "FG.4410-W", Qty = 60, PdiResult = i < 2 ? "OK" : i == 2 ? "REJECT" : null, PdiRemarks = i == 2 ? "edge chip" : null, UserId = "fgwh.night" });
+        }
+        db.ReturnSlips.Add(new ReturnSlip { SlipNo = "RS-AAC-000431", PlantCode = "AAC", CustomerCode = "RNAIPL", Mode = "B1", VehicleNo = "TN09BK4410", DeclaredQty = 6, Status = "RECEIVING", CreatedAt = now.AddHours(-5) });
+        db.ReturnSlips.Add(new ReturnSlip { SlipNo = "RO-AAC-000107", PlantCode = "AAC", CustomerCode = "HMIL", Mode = "B2", VehicleNo = "TN87F1098", DeclaredQty = 12, Status = "CLOSED", CreatedAt = now.AddDays(-2), ClosedAt = now.AddDays(-2).AddHours(3) });
+        for (var i = 0; i < 6; i++)
+            db.ReturnSlipLines.Add(new ReturnSlipLine { SlipNo = "RS-AAC-000431", PalletNo = $"AIS-AAC-RW-{4230 + i:D7}", Declared = i != 5, Received = i != 4, Exception = i == 4 ? "SHORT" : i == 5 ? "NOT_DECLARED" : null });
         void U(string id, string name, string? plant, string role, bool locked = false, string? cust = null) =>
             db.Users.Add(new User { UserId = id, FullName = name, PlantCode = plant, CustomerCode = cust, PasswordHash = AuthHash, MustChangePw = false, LastLogin = now.AddHours(-new Random(id.Length).Next(2, 60)),
                 LockedUntil = locked ? now.AddMinutes(30) : null, Roles = [new UserRole { RoleCode = role }] });

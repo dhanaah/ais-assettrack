@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.31 (new console: GCS · PDI match, plant control tower, users)
+Version 2.0.0-alpha.32 (new console: pick lists, PDI status, WMS stock & LPN, return slips)
 
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
 2. Right-click  SETUP_ASSETTRACK_NET.bat  > "Run as administrator". It does everything:
@@ -32,3 +32,11 @@ What's new in 2.0.0-alpha.31
 - New console: Plant control tower - every plant on one screen with return rate (last 4 weeks)
 - New console: Users - find, add / edit (roles, plant, extra plants, reset password), unlock. Tabs show only what the user may open
 - Fixed: on .NET the PDI match always showed cards as "not loaded" - now marks loaded cards (same as the Python server)
+
+What's new in 2.0.0-alpha.32
+- New console (/app): Pick lists - Bench / GCS / yard-load tags, challan, approve, cancel, challan / GCS PDF, print again, LPN detail;
+  release form when pick lists are made in AssetTrack (not Bench mode)
+- New console: PDI status - LPN results per pick list, EBS transfers (accepted + on-hand verified), retry now
+- New console: WMS stock & LPN - stock age, upload / pull from EBS / template, reserved LPN control, LPN search + release (PIN), upload history
+- New console: Return slips - list, lines with exceptions (resolve), customer document photos and the read-out, slip print
+- Fixed: "Resolve" on a return slip exception line was missing on the .NET server (now same as Python, plus plant check)
