@@ -15,14 +15,11 @@ pg.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text(
 await pg.goto(base + '/'); await pg.waitForTimeout(1500);
 await pg.screenshot({ path: `${out}/web_01_login.png` });
 await pg.evaluate(tok => localStorage.setItem('tok', tok), t);
-for (const [i, name] of [['02', 'Dashboard'], ['03', 'Pallets'], ['04', 'Pick Lists'], ['05', 'Masters'], ['06', 'Reports']]) {
-  await pg.goto(base + '/'); await pg.waitForTimeout(1200);
-  if (name !== 'Dashboard') {
-    const btn = pg.locator('#nav button', { hasText: name }).first();
-    if (await btn.count()) { await btn.click(); await pg.waitForTimeout(300); const item = pg.locator('#nav .dd.open button, #nav .dd.open a', { hasText: name }).first(); if (await item.count()) await item.click(); }
-    else { const any = pg.locator(`#nav :text("${name}")`).first(); if (await any.count()) await any.click(); }
-    await pg.waitForTimeout(1500);
-  }
-  await pg.screenshot({ path: `${out}/web_${i}_${name.toLowerCase().replace(/ /g, '_')}.png`, fullPage: false });
+await pg.goto(base + '/'); await pg.waitForTimeout(1500);
+let n = 2;
+for (const [key, name] of [['dash', 'dashboard'], ['pallets', 'pallets'], ['picklists', 'pick_lists'], ['stock', 'wms_stock'], ['slips', 'return_slips'], ['masters', 'masters'], ['users', 'users'], ['reports', 'reports'], ['activity', 'activity'], ['sync', 'sync_monitor']]) {
+  await pg.evaluate(k => { PAGE = k; render(); }, key).catch(e => console.log('NAV', key, e.message));   // same as clicking the menu item
+  await pg.waitForTimeout(1500);
+  await pg.screenshot({ path: `${out}/web_${String(n++).padStart(2, '0')}_${name}.png` });
 }
 await b.close();
