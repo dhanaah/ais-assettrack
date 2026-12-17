@@ -57,7 +57,8 @@ public class SqlServerFreshTests
                 "/api/v1/wms/uploads", "/api/v1/blankets", "/api/v1/subinv-rules", "/api/v1/slips", "/api/v1/slips/RS-AAC-000431", "/api/v1/gate-entries?days=7",
                 "/api/v1/scan-misses?open_only=true", "/api/v1/scan-misses/summary", "/api/v1/zones?plant=AAC", "/api/v1/sync/monitor", "/api/v1/reports/integration",
                 "/api/v1/activity", "/api/v1/activity/summary?days=7", "/api/v1/reminders", "/api/v1/reminders/log", "/api/v1/integrations/gcs-inbox", "/api/v1/integrations/dispatch-bench",
-                "/api/v1/link-requests?status=", "/api/v1/lpn-txns?status=PENDING,SENT,FAILED", "/api/v1/reports/export/pallets.xlsx", "/" })
+                "/api/v1/link-requests?status=", "/api/v1/lpn-txns?status=PENDING,SENT,FAILED", "/api/v1/reports/export/pallets.xlsx", "/api/v1/card-pallets/pending", "/api/v1/reports/qr-migration",
+                "/api/v1/reports/export/new-pallets.xlsx", "/api/v1/reports/export/card-pallets.xlsx", "/" })
             {
                 var r = await c.GetAsync(u);
                 Assert.True(r.StatusCode == HttpStatusCode.OK, $"{u} -> {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
@@ -67,11 +68,25 @@ public class SqlServerFreshTests
             var u2 = await c.PostAsJsonAsync("/api/v1/users", new { user_id = "fresh.user", full_name = "Fresh", plant_code = "AAB", roles = new[] { "FGWH" }, password = "Fresh@2026x" });
             Assert.True(u2.IsSuccessStatusCode, await u2.Content.ReadAsStringAsync());
         }
+        // a database made by alpha.40 has no card columns: take them away, the next start must add them back and keep the data
+        await using (var c = new SqlConnection(conn))
+        {
+            await c.OpenAsync();
+            foreach (var sql in new[] { "ALTER TABLE pallets DROP COLUMN card_no, reg_state, seen_count, first_seen_at", "ALTER TABLE pallet_types DROP COLUMN is_default" })
+            { await using var cmd = new SqlCommand(sql, c); await cmd.ExecuteNonQueryAsync(); }
+        }
         using (var again = App(false))                                   // restart on the same database: nothing re-created, data kept
         {
             var c = again.CreateClient();
             var login = await c.PostAsJsonAsync("/api/v1/auth/login", new { user_id = "admin", password = "Admin@2026x" });
             Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            var tok = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement.GetProperty("token").GetString();
+            c.DefaultRequestHeaders.Authorization = new("Bearer", tok);
+            foreach (var u in new[] { "/api/v1/pallets?limit=50", "/api/v1/pallet-types", "/api/v1/card-pallets/pending", "/api/v1/reports/qr-migration" })
+            {
+                var r = await c.GetAsync(u);
+                Assert.True(r.StatusCode == HttpStatusCode.OK, $"after upgrade {u} -> {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
+            }
         }
     }
 }
