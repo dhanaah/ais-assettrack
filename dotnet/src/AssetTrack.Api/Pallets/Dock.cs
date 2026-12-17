@@ -29,6 +29,7 @@ public class Dock(AppDb db, Loading loading, Zones zones)
     static bool LooksLikeLpn(string s)
     {
         s = (s ?? "").Trim();
+        if (CardPallets.Parse(s) != null) return true;                   // any of the 3 pallet-card codes
         return s.Length is > 2 and <= 40 && !s.StartsWith('{') && !s.StartsWith("AIS1|") && !s.StartsWith("AIS-") && !s.StartsWith("RTS|") && !s.StartsWith("CHL|")
                && Loading.ParsePalletQr(s) is null;
     }
@@ -142,7 +143,7 @@ public class Dock(AppDb db, Loading loading, Zones zones)
         var (kind, l, pal) = await ResolveAny(scanned);
         if (kind is null && IsGcs(k) && LooksLikeLpn(scanned))       // a card we have never seen: Bench stock is not mirrored here
         {
-            var s = scanned.Trim(); var lno = s.Contains('.') ? s[(s.LastIndexOf('.') + 1)..].ToUpperInvariant() : s;
+            var s = scanned.Trim(); var lno = CardPallets.PartCardNo(s) ?? (s.Contains('.') ? s[(s.LastIndexOf('.') + 1)..].ToUpperInvariant() : s);
             l = new Lpn { LpnNo = lno.Length > 40 ? lno[..40] : lno, PlantCode = plant, PartNo = "?", Qty = 0, Subinventory = "GCS" };
             db.Lpns.Add(l); kind = "LPN";
         }

@@ -36,6 +36,16 @@ public static class CardPallets
         return lm.Success ? new CardInfo(lm.Groups[1].Value, null) : null;
     }
 
+    /// <summary>The part card number (P12266894914) inside any of the three pallet-card codes</summary>
+    public static string? PartCardNo(string? scanned)
+    {
+        var s = (scanned ?? "").Trim().ToUpperInvariant();
+        if (Parse(s) is null) return null;
+        var lpn = s.Contains('@') ? s.Split('@').Select(x => x.Trim()).FirstOrDefault(x => LpnRe.IsMatch(x))
+                                  : s.Split(['\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
+        return lpn is null || !lpn.Contains('.') ? null : lpn[(lpn.IndexOf('.') + 1)..];
+    }
+
     /// <summary>The pallet key of a card pallet: plant where its cards are printed + card number (numbers repeat across plants)</summary>
     public static string Key(string plant, string cardNo) => $"{plant}-{cardNo}";
 

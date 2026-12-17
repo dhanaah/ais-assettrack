@@ -6,7 +6,7 @@ import { ask, S, C, Btn, Page, Header, ScanInput, Pill, useToast, Toast, Footer,
 import { Screen, applyTheme, T, useScanMode, setScanMode } from '../ui/kit';
 import { THEMES, THEME_KEYS } from '../ui/theme';
 import { api, APP_VERSION } from '../lib/api';
-import { resolveTag, enqueue, recentEvents, pendingDocs, kv, setPalletLocal, logActivity, recentActivity, getLpn, lpnsOnPallet } from '../lib/db';
+import { resolveTag, enqueue, recentEvents, pendingDocs, kv, setPalletLocal, logActivity, recentActivity, getLpn, lpnsOnPallet, parseCardPallet, parsePalletQr, cardPallet, palletOfQr } from '../lib/db';
 import { state as sync, syncNow, subscribe } from '../lib/sync';
 import { listPrinters, connect, connAvailable, testPrint, findLanguage, getConfig, setConfig, LANGS, CONNS, WIDTHS, IMGS } from '../lib/printer';
 import { setSoundEnabled, soundEnabled, feedback } from '../lib/feedback';
@@ -138,6 +138,39 @@ export function Damage({ onBack }) {
   return (<Screen><Header title="Damage / Tag issue" onBack={onBack} /><Page>
     <Segmented options={[['DAMAGE', 'Mark damaged', C.warn], ['TAG', 'Tag unreadable / lost', C.amber]]} value={kind} onChange={setKind} />
     <View style={S.card}><TextInput style={S.input} placeholder="Remarks" value={remarks} onChangeText={setRemarks} /><ScanInput onScan={onScan} placeholder={kind === 'TAG' ? 'Scan tag' : 'Scan pallet tag'} /></View>
+  </Page><Toast msg={msg} /></Screen>);
+}
+
+/** Tag a pallet - for a pallet whose QR label number differs from its card number (the matching ones bind by themselves at the
+ *  first QR scan). Scan the QR, then the pallet card: bound and locked. Developed by RYZ Systems */
+export function TagPallet({ onBack }) {
+  const [msg, toast] = useToast(); const [qr, setQr] = useState(null); const [done, setDone] = useState([]);
+  const onScan = async (code) => {
+    const c = String(code).trim();
+    if (!qr) {
+      if (parseCardPallet(c)) return toast('First scan the QR label / tag, then the pallet card', 'warn');
+      const q = parsePalletQr(c); const pallet = await palletOfQr(c);
+      if (pallet) return toast(`This QR already belongs to ${pallet.pallet_no} - nothing to do`, 'warn');
+      setQr(q ? q.pallet_no : c.toUpperCase()); return toast('QR read - now scan the pallet card');
+    }
+    const ci = parseCardPallet(c); if (!ci) return toast('Scan a code of the pallet card (pallet number not found in it)', 'err');
+    const plant = (await kv.get('plant'))?.code; const cp = await cardPallet(c, plant, 'YARD');
+    if (cp.tag && cp.tag !== qr) { setQr(null); return toast(`${ci.card_no} is locked to ${cp.tag} - only the admin can unbind (console)`, 'err'); }
+    await setPalletLocal(cp.pallet_no, { tag: qr });
+    const id = await enqueue('PALLET_BIND', { tag: qr, card: c }, !sync.online); logActivity('PALLET_BIND', cp.pallet_no, qr);
+    setDone(d => [{ card: ci.card_no, qr, t: fTimeS(new Date()) }, ...d].slice(0, 30)); setQr(null);
+    toast(`${ci.card_no} bound to ${qr} - now QR tracked`);
+    if (sync.online) syncNow().catch(() => {});
+  };
+  return (<Screen><Header title="Tag a pallet" sub="QR number differs from the card · matching numbers bind by themselves" onBack={onBack} /><Page>
+    <View style={S.card}>
+      <View style={[S.row, { justifyContent: 'space-between', marginBottom: 6 }]}><Text style={S.h2}>1  QR label / tag</Text>{qr ? <Pill s="AVAILABLE" label={qr.length > 22 ? qr.slice(0, 22) + '…' : qr} /> : <Text style={S.mute}>scan first</Text>}</View>
+      <View style={[S.row, { justifyContent: 'space-between', marginBottom: 6 }]}><Text style={S.h2}>2  Pallet card</Text><Text style={S.mute}>{qr ? 'scan now' : '-'}</Text></View>
+      <ScanInput onScan={onScan} placeholder={qr ? 'Scan the pallet card' : 'Scan the QR label / tag'} />
+      {qr ? <Btn title="Start again" secondary onPress={() => setQr(null)} /> : null}
+    </View>
+    {done.length ? <View style={S.card}><Text style={S.h2}>Bound now</Text>{done.map((x, i) => <Text key={i} style={S.mute}>{x.t} · {x.card} → {x.qr}</Text>)}</View>
+      : <Empty icon="qr-code-outline" text="QR, then pallet card" hint="Once bound, the pallet is locked to this QR. Only the admin can unbind it, with a reason." />}
   </Page><Toast msg={msg} /></Screen>);
 }
 

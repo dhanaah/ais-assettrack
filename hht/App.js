@@ -15,7 +15,7 @@ import Home from './src/screens/Home';
 import Dock from './src/screens/Dock';
 import Yard from './src/screens/Yard';
 import ReturnSlip from './src/screens/ReturnSlip';
-import { GateIn, GateOut, VehicleLoad, Damage, Lookup, Pending, Settings } from './src/screens/Misc';
+import { GateIn, GateOut, VehicleLoad, Damage, TagPallet, Lookup, Pending, Settings } from './src/screens/Misc';
 import { Move, Receipt, Pdi, Misses } from './src/screens/Movement';
 import CustomerApp, { PairDevice } from './src/screens/Customer';
 import Setup from './src/screens/Setup';
@@ -93,7 +93,7 @@ export default function App() {
     dock: <Dock onBack={back} />, load: <VehicleLoad onBack={back} />,
     receipt: <Receipt onBack={back} zone="FGWH" />, receiptP: <Receipt onBack={back} zone="PACKING" />, pdi: <Pdi onBack={back} />,
     yardret: <Dock onBack={back} yard />, yard: <Yard onBack={back} filter="CUST" />, yardchl: <Yard onBack={back} filter="CHL" />, slip: <ReturnSlip onBack={back} deviceId={deviceId} />,
-    gatein: <GateIn onBack={back} />, gateout: <GateOut onBack={back} />, damage: <Damage onBack={back} />, lookup: <Lookup onBack={back} initial={lookupCode} />,
+    gatein: <GateIn onBack={back} />, gateout: <GateOut onBack={back} />, damage: <Damage onBack={back} />, tagpallet: <TagPallet onBack={back} />, lookup: <Lookup onBack={back} initial={lookupCode} />,
     mvyard: <Move onBack={back} preset="YARD" />, mvprod: <Move onBack={back} preset="PRODUCTION" />, mvpackE: <Move onBack={back} preset="PACKING_E" />,
     mvfg: <Move onBack={back} preset="FGWH" />, mvpk: <Move onBack={back} preset="PACKING" />, mvfgback: <Move onBack={back} preset="PRODUCTION_R" />, misses: <Misses onBack={back} />,
     pending: <Pending onBack={back} />, setup: <Setup onBack={() => setScreen('settings')} />, settings: <Settings onBack={back} onSetup={() => go('setup')} deviceId={deviceId} onTheme={(k) => { setThemeKey(k); refreshUi(); }} onUi={(opts) => { if (opts.idle_min != null) idleMin.current = opts.idle_min; refreshUi(); }} />,

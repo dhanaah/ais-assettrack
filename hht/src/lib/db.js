@@ -97,7 +97,46 @@ export async function resolveTag(scanned) {
   let p = await d.getFirstAsync('SELECT * FROM pallets WHERE tag=?', s);
   if (!p) p = await d.getFirstAsync('SELECT * FROM pallets WHERE pallet_no=?', s);
   if (!p) { const t = await d.getFirstAsync('SELECT * FROM tags WHERE tag=?', s); if (t && t.pallet) p = await d.getFirstAsync('SELECT * FROM pallets WHERE pallet_no=?', t.pallet); if (!p && t) return { tag: t, pallet: null }; }
+  if (!p && q) {          // first scan of the QR label of a card pallet (AIS-AAC-RW-02336-... = card RW2336 of AAC): bound here too, as the server does
+    const m = s.match(/^AIS-([A-Z0-9]{2,6})-([A-Z0-9]{1,8})-(\d{3,8})-/);
+    if (m) { const key = `${m[1]}-${m[2]}${parseInt(m[3], 10)}`; p = await d.getFirstAsync("SELECT * FROM pallets WHERE pallet_no=? AND (tag IS NULL OR tag='')", key); if (p) { await d.runAsync('UPDATE pallets SET tag=? WHERE pallet_no=?', s, key); p = { ...p, tag: s }; } }
+  }
   return { tag: null, pallet: p || null };
+}
+
+/** Pallet already holding this QR / tag (no automatic binding) - for the Tag a pallet screen */
+export async function palletOfQr(scanned) {
+  const d = await openDb(); const q = parsePalletQr(scanned); const s = q ? q.pallet_no : String(scanned).trim().toUpperCase();
+  return await d.getFirstAsync('SELECT * FROM pallets WHERE tag=? OR pallet_no=?', s, s);
+}
+
+// Pallets without a QR label yet are known by the PALLET NO on their pallet card (RW2336): 1-4 letters + 1-6 digits.
+// Any of the 3 card codes carries it: QR1 "LPN<tab>subinv...", QR2 "...@LPN@OEM AAC@date@RW2336", QR3 "LPN"; LPN = "pallet no.card no"
+const CARD_NO = /^[A-Z]{1,4}\d{1,6}$/; const CARD_LPN = /^([A-Z]{1,4}\d{1,6})\.[A-Z0-9]+$/;
+export function parseCardPallet(scanned) {
+  const s = String(scanned || '').trim().toUpperCase();
+  if (!s || s.startsWith('{') || s.startsWith('AIS')) return null;
+  if (s.includes('@')) {
+    const f = s.split('@').map(x => x.trim()); let no = null;
+    for (const x of f) { const m = x.match(CARD_LPN); if (m) { no = m[1]; break; } }
+    if (!no && CARD_NO.test(f[f.length - 1])) no = f[f.length - 1];
+    if (!no) return null;
+    let plant = null; for (const x of f) { const m = x.match(/^(?:OEM|OES|AFM|EXP)\s+([A-Z]{3})$/); if (m) { plant = m[1]; break; } }
+    const lpnF = f.find(x => CARD_LPN.test(x));
+    return { card_no: no, plant, part_card: lpnF ? lpnF.split('.').pop() : null };
+  }
+  const first = (s.split(/[\t\r\n]+/).filter(Boolean)[0] || '').trim(); const m = first.match(CARD_LPN);
+  return m ? { card_no: m[1], plant: null, part_card: first.split('.').pop() } : null;
+}
+/** Card pallet from the local cache, or a new one (sent to the server's New pallets list). Null when the scan is not a pallet card. */
+export async function cardPallet(scanned, plant, zone) {
+  const ci = parseCardPallet(scanned); if (!ci) return null;
+  const key = `${ci.plant || plant}-${ci.card_no}`; const d = await openDb();
+  const p = await d.getFirstAsync('SELECT * FROM pallets WHERE pallet_no=?', key);
+  if (p) return { ...p, card_no: ci.card_no };
+  const np = { pallet_no: key, tag: null, home: ci.plant || plant, type: ci.card_no.replace(/\d+$/, ''), status: 'AVAILABLE', customer: null, picklist: null, zone: zone || 'FGWH', load: 'LOADED', load_ref: null, location: plant };
+  await d.runAsync('INSERT OR IGNORE INTO pallets VALUES(?,?,?,?,?,?,?,?,?,?,?)', np.pallet_no, null, np.home, np.type, np.status, null, null, np.zone, np.load, null, np.location);
+  return { ...np, card_no: ci.card_no, isNew: true };
 }
 export const gcsCardCount = async (ref) => ((await (await openDb()).getFirstAsync('SELECT COUNT(*) c FROM lpns WHERE reserved_for=? OR picklist=?', ref, ref))?.c || 0);
 /** Part cards of this GCS that sit on the pallet (from the GCS file) - picked with the pallet scan, as the server does. */

@@ -1,4 +1,14 @@
 # Changelog — AIS AssetTrack Server
+## HHT 2.25.0 - 2026-12-17 - moving to the pallet QR slowly (RYZ Systems) - needs .NET server 2.0.0-alpha.41
+- Pallets without a QR label are known by the PALLET NO on their pallet card (RW2336, 1-4 letters + 1-6 digits); any of the 3
+  card codes works. Accepted at FGWH moves (Production -> FGWH, FGWH -> Main Dispatch / Packing) and at dock loading, offline too.
+  A new number shows "New pallet ... - sent to the New pallets list"; the server keeps it waiting until the console confirms it.
+- First scan of the pallet's QR label (AIS-AAC-RW-02336-...) binds it to card pallet RW2336 automatically (on the HHT and the server).
+- Dock: pallet card + QR of different pallets = MISMATCH, stopped (keep aside, call supervisor).
+- New screen Yard-In > "Tag a pallet": scan the QR, then the pallet card - for labels whose number differs from the card.
+- The GCS / PDI part-card check also reads codes 1 and 2 of the pallet card (before: code 3 only).
+- Fixed: the app reported itself as 2.23.0 to the server (version string not updated in 2.24.0).
+
 ## HHT 2.24.0 - 2026-12-02 - .NET server port 8101 (RYZ Systems)
 - The HHT now also tries port 8101 (the .NET server, IIS site AssetTrackNet) when only the server name is typed, and in the
   server-setup / customer-pairing QR fallbacks. Nothing else changed; works with the Python and the .NET server.

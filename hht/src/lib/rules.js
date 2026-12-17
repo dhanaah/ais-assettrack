@@ -1,5 +1,5 @@
 // Offline validation - same rules as the server, applied to the local cache. Developed by DT
-import { resolveTag, getPicklist, localScans, localScanExists, kv, getLpn, lpnsOnPallet, lpnScans, parsePalletQr, gcsCardCount, gcsCardsOnPallet } from './db';
+import { resolveTag, getPicklist, localScans, localScanExists, kv, getLpn, lpnsOnPallet, lpnScans, parsePalletQr, gcsCardCount, gcsCardsOnPallet, parseCardPallet, cardPallet } from './db';
 
 const PART_TYPES = ['CUSTOMER', 'STOCK_TRANSFER'];
 const DISPATCH_ZONES = ['FGWH', 'DISPATCH', 'PACKING'];
@@ -25,9 +25,19 @@ export async function validateDockScan2(picklist_no, scanned, palletScan) {
   if (pk.status !== 'OPEN') return { ok: false, msg: `Pick list is ${pk.status}` };
   const warn = [];
   let lpn = await getLpn(scanned); let pallet = null;
+  if (!lpn) { const ci0 = parseCardPallet(scanned); if (ci0 && ci0.part_card) lpn = await getLpn(ci0.part_card); }   // card codes 1 / 2 carry the same card number
   const retired = (t) => t && t.status === 'RETIRED';
   if (!lpn) { const rt = await resolveTag(scanned); if (retired(rt.tag)) return { ok: false, msg: `Tag ${rt.tag.tag} is retired` }; pallet = rt.pallet; }
-  if (palletScan) { const rt2 = await resolveTag(palletScan); if (retired(rt2.tag)) return { ok: false, msg: `Tag ${rt2.tag.tag} is retired` }; const p2 = rt2.pallet; if (!p2) return { ok: false, msg: `Unknown pallet ${palletScan}` }; pallet = p2; }
+  if (palletScan) {
+    const rt2 = await resolveTag(palletScan); if (retired(rt2.tag)) return { ok: false, msg: `Tag ${rt2.tag.tag} is retired` }; const p2 = rt2.pallet; if (!p2) return { ok: false, msg: `Unknown pallet ${palletScan}` };
+    const ci = parseCardPallet(scanned);            // the lock: card and QR on the same pallet must be the same pallet
+    if (ci) { const cp = (await resolveTag(`${ci.plant || plant}-${ci.card_no}`)).pallet; if (cp && cp.pallet_no !== p2.pallet_no) return { ok: false, stop: true, msg: `MISMATCH: pallet card ${ci.card_no} but the QR on this pallet is ${p2.pallet_no}.\nCard on the wrong pallet or tag moved - keep aside, call supervisor` }; }
+    pallet = p2;
+  }
+  if (!pallet && !palletScan && pk.dispatch_type !== 'EMPTY_RETURN' && (!lpn || !lpn.pallet)) {
+    const cp = await cardPallet(scanned, plant, 'FGWH');   // no QR on this pallet yet: its card number is the pallet
+    if (cp) { pallet = cp; if (cp.isNew) warn.push(`New pallet ${cp.card_no} - sent to the New pallets list for confirmation`); }
+  }
   // GCS loading: an unknown part card is not "unknown" - it is a card that is not on this GCS (no PDI) -> STOP below
   const looksPallet = /^\s*(\{|AIS-)/i.test(scanned);
   if (!lpn && !pallet && (pk.source !== 'GCS' || looksPallet)) return { ok: false, msg: `Unknown ${looksPallet ? 'pallet' : 'LPN / tag'} ${scanned}` };
@@ -46,7 +56,7 @@ export async function validateDockScan2(picklist_no, scanned, palletScan) {
   if (pk.source === 'GCS') {
     // part cards must be on this GCS (= PDI passed and invoiced for this vehicle) - otherwise stop: do PDI first
     if (!lpn && !pallet && scanned.includes('.')) lpn = await getLpn(scanned.trim().split('.').pop());
-    const cardNo = lpn ? lpn.lpn : (!pallet ? scanned.trim().split('.').pop().toUpperCase() : null);
+    const cardNo = lpn ? lpn.lpn : (!pallet || parseCardPallet(scanned) ? ((parseCardPallet(scanned) || {}).part_card || scanned.trim().split('.').pop()).toUpperCase() : null);   // card pallets keep the PDI check
     if (cardNo && await gcsCardCount(picklist_no) && !(lpn && (lpn.reserved_for === picklist_no || lpn.picklist === picklist_no))) {
       if (lpn && lpn.reserved_for && String(lpn.reserved_for).startsWith('GCS-')) return { ok: false, stop: true, msg: `Part card ${cardNo} belongs to another GCS - wrong vehicle` };
       return { ok: false, stop: true, msg: `Part card ${cardNo} is NOT in GCS ${pk.gcs_no || ''} - not PDI passed for this vehicle.\nSTOP: do PDI first, keep it off the vehicle.` };
@@ -96,18 +106,21 @@ export async function validateDockScan2(picklist_no, scanned, palletScan) {
 const ROUTES = { PRODUCTION: ['YARD', 'FGWH'], FGWH: ['PRODUCTION'], DISPATCH: ['FGWH'], PACKING: ['FGWH', 'YARD'], YARD: ['PACKING', 'PRODUCTION', 'FGWH', 'DISPATCH'] };
 const NO_MOVE = { 'PRODUCTION>DISPATCH': 'Production -> Main Dispatch is not allowed - finished goods go to FGWH first', 'PRODUCTION>PACKING': 'Production -> Packing is not allowed - finished goods go to FGWH first', 'DISPATCH>PACKING': 'No movement between Main Dispatch and Packing', 'PACKING>DISPATCH': 'No movement between Main Dispatch and Packing' };
 /** Pallet card (part card / LPN label on the pallet) known on this HHT. Developed by DT */
-export const isCard = async (code) => !!(await getLpn(code)) || (String(code).includes('.') && !!(await getLpn(String(code).split('.').pop().toUpperCase())));
+export const isCard = async (code) => !!(await getLpn(code)) || (String(code).includes('.') && !!(await getLpn(String(code).split('.').pop().toUpperCase()))) || !!parseCardPallet(code);
 /** Pallet QR / tag known on this HHT (or a pallet QR label). */
 export const isPalletQr = async (code) => !!(await resolveTag(code)).pallet || /^AIS-|^\{/.test(String(code).trim());
 export async function validateMove(scanned, toZone) {
   if (!ROUTES[toZone]) return { ok: false, msg: `Unknown zone ${toZone}` };
-  let { pallet } = await resolveTag(scanned);
+  let { pallet } = await resolveTag(scanned); const warn = []; const plant0 = (await kv.get('plant'))?.code;
   if (!pallet) { const l = await getLpn(scanned); if (l && l.pallet) pallet = (await resolveTag(l.pallet)).pallet; }
+  if (!pallet && !['YARD', 'PRODUCTION'].includes(toZone)) {        // loaded pallet without a QR yet: known by its pallet card
+    const cp = await cardPallet(scanned, plant0, toZone === 'FGWH' ? 'PRODUCTION' : 'FGWH');
+    if (cp) { pallet = cp; if (cp.isNew) warn.push(`New pallet ${cp.card_no} - sent to the New pallets list for confirmation`); }
+  }
   if (!pallet) return { ok: false, msg: `Unknown pallet ${scanned}` };
   if (['ALLOCATED', 'DISCONTINUED', 'DAMAGED', 'UNDER_REPAIR'].includes(pallet.status)) return { ok: false, msg: `${pallet.pallet_no} is ${pallet.status}` };
   const plant = (await kv.get('plant'))?.code;
   if (toZone === 'YARD' && pallet.home !== plant && ['AT_CUSTOMER', 'IN_TRANSIT'].includes(pallet.status)) return { ok: false, msg: `${pallet.pallet_no} is other-plant material - receive at FGWH / Packing` };
-  const warn = [];
   const from = pallet.zone || 'YARD';
   if (from === toZone) return { ok: false, msg: `${pallet.pallet_no} already in ${toZone}`, dup: true };
   if (NO_MOVE[`${from}>${toZone}`] && !(from === 'PRODUCTION' && toZone === 'PACKING' && pallet.load === 'EMPTY')) return { ok: false, msg: NO_MOVE[`${from}>${toZone}`] };

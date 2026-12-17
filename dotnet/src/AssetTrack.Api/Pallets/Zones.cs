@@ -71,7 +71,8 @@ public class Zones(AppDb db, Loading loading)
     public async Task<Lpn?> Card(string scanned)
     {
         var s = (scanned ?? "").Trim();
-        return await db.Lpns.FindAsync(s) ?? (s.Contains('.') && !s.StartsWith('{') && !s.StartsWith("AIS1|") ? await db.Lpns.FindAsync(s[(s.LastIndexOf('.') + 1)..].ToUpperInvariant()) : null);
+        return await db.Lpns.FindAsync(s) ?? (CardPallets.PartCardNo(s) is { } pc ? await db.Lpns.FindAsync(pc) : null)
+               ?? (s.Contains('.') && !s.StartsWith('{') && !s.StartsWith("AIS1|") ? await db.Lpns.FindAsync(s[(s.LastIndexOf('.') + 1)..].ToUpperInvariant()) : null);
     }
     public async Task<bool> IsPalletQr(string scanned) => await loading.Resolve(scanned) != null || Loading.ParsePalletQr(scanned.Trim()) != null;
 

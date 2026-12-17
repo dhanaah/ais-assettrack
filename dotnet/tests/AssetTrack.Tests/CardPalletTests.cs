@@ -80,6 +80,7 @@ public class CardPalletTests : IDisposable
         Assert.Null(CardPallets.Parse("RW1234567.P1"));                  // 7 digits
         Assert.Null(CardPallets.Parse("P12266894914"));                  // card number alone
         Assert.Null(CardPallets.Parse("AIS1|GCS|G1|AAC|C|V|2|2612170900|ABCDEF12"));
+        Assert.All(new[] { Qr1, Qr2, Qr3 }, q => Assert.Equal("P12266894914", CardPallets.PartCardNo(q)));
     }
 
     [Fact]

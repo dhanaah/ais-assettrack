@@ -19,7 +19,8 @@ const GROUPS = [
     ['yard', 'Customer returns', 'Slips A / B endorsed at Gate-In', 'YARD_SCAN', 'people-outline', 'slipsCust'],
     ['yardchl', 'Empty pallets from other plants', 'Plant challan endorsed at Gate-In', 'YARD_IN_PLANT', 'business-outline', 'slipsChl'],
     ['mvyard', 'Empty pallets back to Yard', 'From Production / FGWH / Main Dispatch / Packing', ['MOVE_TO_YARD', MV], 'arrow-undo-outline'],
-    ['damage', 'Damage / Tag issue', 'Mark damaged, request a new tag', 'DAMAGE_MARK', 'warning-outline'] ] },
+    ['damage', 'Damage / Tag issue', 'Mark damaged, request a new tag', 'DAMAGE_MARK', 'warning-outline'],
+    ['tagpallet', 'Tag a pallet', 'QR number differs from the card · QR, then card', ['TAG_REPLACE_REQUEST', 'YARD_SCAN'], 'qr-code-outline'] ] },
   { key: 'yout', title: 'Yard-Out', sub: 'Empty pallets leaving the yard · scan the pallet QR', icon: 'log-out-outline', grad: ['#14b8a6', '#0f766e'], items: [
     ['mvprod', 'Empty pallets to Production', 'Pallet Yard → Production', ['MOVE_TO_PRODUCTION', MV], 'construct-outline'],
     ['mvpackE', 'Empty pallets to Packing', 'Pallet Yard → Packing', ['YARD_TO_PACKING', MV], 'cube-outline'],
