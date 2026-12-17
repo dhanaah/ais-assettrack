@@ -5,7 +5,7 @@ import { can, toast, type Me } from '../App';
 import { statusBadge } from './Pallets';
 import { Table, Btn, Form, type Field } from '../ui';
 
-const SECTIONS: [string, string][] = [['plants', 'Plants'], ['customers', 'Customers'], ['transporters', 'Transporters'], ['pallet-types', 'Pallet types'], ['tags', 'Tag rolls']];
+const SECTIONS: [string, string][] = [['plants', 'Plants'], ['customers', 'Customers'], ['transporters', 'Transporters'], ['pallet-types', 'Pallet types'], ['tags', 'Tag rolls'], ['new-pallets', 'New pallets (cards)']];
 const BENCH = (r: Json) => r?.from_bench ? <span className="b blue" title="Kept in the Dispatch Planning Bench - edit the 🔒 fields there" style={{ marginLeft: 6 }}>🔒 Bench</span> : null;
 const FROM_GCS = (r: Json) => (r.notes || '').startsWith('Created automatically') ? <span className="b amber">from GCS</span> : null;
 
@@ -17,7 +17,7 @@ export default function Masters({ me }: { me: Me }) {
       <div className="sub">Plants and customers marked 🔒 Bench come from the Dispatch Planning Bench (copied on every pull) - their 🔒 fields are edited there. Deleting a master that is already used only sets it inactive, so history stays correct.</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{SECTIONS.map(([k, l]) => <button key={k} className={'tab' + (sec === k ? ' on' : '')} onClick={() => setSec(k)}>{l}</button>)}</div>
     </div>
-    {sec === 'plants' ? <Plants me={me} /> : sec === 'customers' ? <Customers me={me} /> : sec === 'transporters' ? <Transporters me={me} /> : sec === 'pallet-types' ? <PalletTypes me={me} /> : <Tags me={me} />}
+    {sec === 'plants' ? <Plants me={me} /> : sec === 'customers' ? <Customers me={me} /> : sec === 'transporters' ? <Transporters me={me} /> : sec === 'pallet-types' ? <PalletTypes me={me} /> : sec === 'new-pallets' ? <NewPallets me={me} /> : <Tags me={me} />}
   </>;
 }
 
@@ -180,8 +180,8 @@ function Transporters({ me }: { me: Me }) {
 /* ---------- pallet types ---------- */
 function PalletTypes({ me }: { me: Me }) {
   const [pt, load] = useList<Json>('/pallet-types'); const [ed, setEd] = useState<Json>(null); const G = can(me, 'GLOBAL_MASTERS');
-  const F: Field[] = [['code', 'Type code'], ['description', 'Description'], ['hsn', 'HSN'], ['value', 'Value per pallet (Rs)', 'number', undefined, 'Printed on the challan'], ['length_mm', 'Length (mm)', 'number'], ['width_mm', 'Width (mm)', 'number'], ['height_mm', 'Height (mm)', 'number'], ['weight_kg', 'Weight (kg)', 'number'], ['colour', 'Colour'], ['material', 'Material']];
-  const save = () => { const d = nums({ ...ed }, ['value', 'length_mm', 'width_mm', 'height_mm', 'weight_kg']); d.code = String(d.code ?? '').toUpperCase(); api('/pallet-types', { method: 'POST', body: d }).then(() => { toast('Pallet type saved'); setEd(null); load(); }).catch(e => toast(e.message, true)); };
+  const F: Field[] = [['code', 'Type code'], ['description', 'Description'], ['hsn', 'HSN'], ['value', 'Value per pallet (Rs)', 'number', undefined, 'Printed on the challan'], ['length_mm', 'Length (mm)', 'number'], ['width_mm', 'Width (mm)', 'number'], ['height_mm', 'Height (mm)', 'number'], ['weight_kg', 'Weight (kg)', 'number'], ['colour', 'Colour'], ['material', 'Material'], ['is_default', 'Default type', 'check', undefined, 'The central default for pallets first seen on a pallet card whose letters are not a known type - only one type can be the default']];
+  const save = () => { const d = nums({ ...ed }, ['value', 'length_mm', 'width_mm', 'height_mm', 'weight_kg']); d.is_default = !!d.is_default; d.code = String(d.code ?? '').toUpperCase(); api('/pallet-types', { method: 'POST', body: d }).then(() => { toast('Pallet type saved'); setEd(null); load(); }).catch(e => toast(e.message, true)); };
   return <>
     {ed && <Editor title={ed._new ? 'Add pallet type' : 'Edit pallet type ' + ed.code} fields={F} value={ed} set={setEd} locked={ed._new ? [] : ['code']} save={save} close={() => setEd(null)} />}
     <div className="card">
@@ -189,8 +189,69 @@ function PalletTypes({ me }: { me: Me }) {
       {pt?.missing?.length > 0 && <div className="err" style={{ fontWeight: 700, margin: '6px 0' }}>⚠ Pallet types in use without a master (no value on the challan): {pt.missing.join(', ')}</div>}
       <Mio me={me} kind="pallet-types" title="Pallet types" done={load} />
       {pt ? <Table rows={pt.types} cols={[['Type', r => <b>{r.code}</b>], ['Description', 'description'], ['HSN', 'hsn'], ['Value / pallet (Rs)', r => r.value == null ? <b className="err">not set</b> : Number(r.value).toLocaleString('en-IN', { minimumFractionDigits: 2 })],
-        ['L × W × H (mm)', r => r.length_mm || r.width_mm || r.height_mm ? `${r.length_mm ?? '-'} × ${r.width_mm ?? '-'} × ${r.height_mm ?? '-'}` : ''], ['Weight (kg)', 'weight_kg'], ['Colour', 'colour'], ['Material', 'material'], ['Updated', 'updated_at'], ['Active', r => r.active ? '✓' : '']]}
+        ['L × W × H (mm)', r => r.length_mm || r.width_mm || r.height_mm ? `${r.length_mm ?? '-'} × ${r.width_mm ?? '-'} × ${r.height_mm ?? '-'}` : ''], ['Weight (kg)', 'weight_kg'], ['Colour', 'colour'], ['Material', 'material'], ['Default', r => r.is_default ? <span className="b blue" title="Central default type for new card pallets">Default</span> : ''], ['Updated', 'updated_at'], ['Active', r => r.active ? '✓' : '']]}
         actions={G ? r => <div className="acts"><Btn onClick={() => { setEd({ ...r }); scrollTo(0, 0); }}>Edit</Btn><Btn danger onClick={() => del('pallet-types', r.code, 'pallet type ' + r.code, load)}>Delete</Btn></div> : undefined} /> : <div className="empty">Loading…</div>}
+    </div>
+  </>;
+}
+
+/* ---------- new pallets from pallet cards (moving to QR slowly) ---------- */
+type SortKey = 'card_no' | 'home_plant' | 'seen_count' | 'first_seen_at' | 'last_seen_at';
+const cut = (v: unknown, n: number) => { const t = v == null ? '' : String(v); return <span title={t.length > n ? t : undefined}>{t.length > n ? t.slice(0, n) + '…' : t}</span>; };
+async function xlsx(name: string) {
+  try { const t = await api<Json>('/auth/ticket', { method: 'POST', body: {} }); location.href = `/api/v1/reports/export/${name}.xlsx?tok=${encodeURIComponent(t.ticket)}`; }
+  catch (e) { toast((e as Error).message, true); }
+}
+function NewPallets({ me }: { me: Me }) {
+  const [rows, load] = useList<Json[]>('/card-pallets/pending'); const [mig, loadMig] = useList<Json[]>('/reports/qr-migration');
+  const [plants, setPlants] = useState<Json[]>([]); const [types, setTypes] = useState<Json[]>([]);
+  const [ed, setEd] = useState<Record<string, Json>>({}); const [sel, setSel] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState(''); const [sort, setSort] = useState<SortKey>('first_seen_at'); const [desc, setDesc] = useState(false);
+  const G = can(me, 'GLOBAL_MASTERS');
+  useEffect(() => { api<Json[]>('/plants').then(setPlants).catch(() => {}); api<Json>('/pallet-types').then(x => setTypes((x.types || []).filter((t: Json) => t.active))).catch(() => {}); }, []);
+  useEffect(() => { if (rows) setSel(new Set(rows.filter(r => !r.typo_of && r.pallet_type).map(r => r.pallet_no))); }, [rows]);   // probable typos are never pre-ticked
+  const v = (r: Json, k: string) => ed[r.pallet_no]?.[k] ?? r[k];
+  const setV = (r: Json, k: string, x: string) => setEd({ ...ed, [r.pallet_no]: { ...ed[r.pallet_no], [k]: x } });
+  const shown = (rows || []).filter(r => !q || [r.card_no, r.pallet_no, r.home_plant, r.typo_of].join(' ').toUpperCase().includes(q.toUpperCase()))
+    .sort((a, b) => { const x = a[sort] ?? '', y = b[sort] ?? ''; const c = x < y ? -1 : x > y ? 1 : 0; return desc ? -c : c; });
+  const flip = (no: string) => { const n = new Set(sel); n.has(no) ? n.delete(no) : n.add(no); setSel(n); };
+  const done = () => { setEd({}); load(); loadMig(); };
+  const confirm = () => {
+    const items = shown.filter(r => sel.has(r.pallet_no)).map(r => ({ pallet_no: r.pallet_no, home_plant: v(r, 'home_plant'), pallet_type: v(r, 'pallet_type') }));
+    if (!items.length) return toast('Tick the pallets to confirm', true);
+    api<Json>('/card-pallets/confirm', { method: 'POST', body: { items } }).then(x => { toast(`${x.confirmed} pallet(s) confirmed`); done(); }).catch(e => toast(e.message, true));
+  };
+  const reject = () => {
+    const nos = shown.filter(r => sel.has(r.pallet_no)).map(r => r.pallet_no);
+    if (!nos.length) return toast('Tick the wrong numbers to reject', true);
+    const reason = prompt(`Reject ${nos.length} number(s)? They are closed (not deleted). Reason:`, 'typing mistake on the pallet card'); if (!reason) return;
+    api<Json>('/card-pallets/reject', { method: 'POST', body: { pallet_nos: nos, reason } }).then(x => { toast(`${x.rejected} rejected`); done(); }).catch(e => toast(e.message, true));
+  };
+  return <>
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h2 style={{ flexWrap: 'nowrap' }}>Moving to QR · progress<span style={{ flex: 1 }} /><Btn onClick={() => xlsx('card-pallets')} title="All card pallets with their state, as Excel">⬇ Excel</Btn></h2>
+      {mig ? <Table rows={mig} empty="No pallets yet." cols={[['Plant', 'plant'], ['QR tracked', 'qr_tracked', 'Pallets with a QR label (incl. card pallets bound to their QR)'], ['Card only', 'card_only', 'Confirmed card pallets still without a QR'],
+        ['Waiting', r => r.pending ? <span className="b amber">{r.pending}</span> : 0, 'Seen on a card, waiting for confirmation below'], ['Total', 'total'],
+        ['% QR', r => <b style={{ color: r.qr_pct >= 90 ? 'var(--green, #047857)' : undefined }}>{r.qr_pct}%</b>, 'Set the cut-off date (no untagged pallet leaves the plant) once this stays above 90%']]} /> : <div className="empty">Loading…</div>}
+    </div>
+    <div className="card">
+      <h2 style={{ flexWrap: 'nowrap', gap: 8 }}>New pallets · from card scans {rows && <span className="b amber">{rows.length} waiting</span>}<span style={{ flex: 1 }} />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search number / plant" title="Searches as you type" style={{ width: 170 }} />
+        <select value={sort} onChange={e => setSort(e.target.value as SortKey)} title="Sort by">
+          <option value="first_seen_at">First seen</option><option value="last_seen_at">Last seen</option><option value="card_no">Card number</option><option value="home_plant">Plant</option><option value="seen_count">Scans</option></select>
+        <Btn onClick={() => setDesc(!desc)} title="Ascending / descending">{desc ? '▼' : '▲'}</Btn>
+        <Btn onClick={() => xlsx('new-pallets')} title="This list as Excel">⬇ Excel</Btn>
+        {G && <Btn danger onClick={reject} title="Close wrong numbers (typing mistakes) - kept in history with the reason">Reject</Btn>}
+        {G && <Btn primary onClick={confirm} title="Confirm the ticked rows with the plant and type shown">Confirm {sel.size} selected</Btn>}</h2>
+      <div className="sub">A pallet card scan with an unknown pallet number creates the pallet here. Plant and type are filled in automatically (plant from the card, else the scanner's plant; type from the letters, else the default type) - change them if wrong, then Confirm. Rows marked "typing slip?" are not ticked. The first scan of the pallet's QR label binds it by itself.</div>
+      {rows ? <Table rows={shown} rowKey={r => r.pallet_no} empty="Nothing waiting - every card pallet is confirmed." cols={[
+        ['', r => <input type="checkbox" style={{ minWidth: 0 }} checked={sel.has(r.pallet_no)} onChange={() => flip(r.pallet_no)} />],
+        ['Card pallet', r => <b>{r.card_no}</b>, 'Pallet number printed on the pallet card'],
+        ['Plant', r => G ? <select value={v(r, 'home_plant')} onChange={e => setV(r, 'home_plant', e.target.value)} style={{ minWidth: 0 }}>{plants.map(p => <option key={p.code} value={p.code}>{p.code}</option>)}</select> : r.home_plant, 'Owner plant - filled in automatically, can be changed'],
+        ['Pallet type', r => G ? <select value={v(r, 'pallet_type') ?? ''} onChange={e => setV(r, 'pallet_type', e.target.value)} style={{ minWidth: 0 }}><option value="">choose…</option>{types.map(t => <option key={t.code} value={t.code}>{t.code}</option>)}</select> : r.pallet_type, 'From the letters of the number when that type exists, else the default type'],
+        ['Scans', 'seen_count', 'How often this number was scanned'], ['First seen', r => fmt(r.first_seen_at)], ['Last seen', r => fmt(r.last_seen_at)],
+        ['At', r => cut(`${r.location_plant ?? ''} ${r.zone ?? ''}`.trim(), 14)],
+        ['Note', r => r.typo_of ? <span className="b amber" title={`Seen once and one character away from ${r.typo_of} - probably a typing slip`}>typing slip? ({r.typo_of})</span> : '']]} /> : <div className="empty">Loading…</div>}
     </div>
   </>;
 }

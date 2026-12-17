@@ -204,12 +204,25 @@ public class ReportService(AppDb db, Wms wms)
         ["pallets"] = "Pallets", ["customer-holding"] = "Customer holding", ["overdue"] = "Overdue at customers", ["plant-position"] = "Plant position",
         ["missed-scans"] = "Missed scans", ["picklists"] = "Pick lists", ["return-slips"] = "Return slips", ["lpn-stock"] = "LPN stock",
         ["movements"] = "Movements 90 days", ["dashboard-holding"] = "Holding by age",
+        ["new-pallets"] = "New pallets from cards", ["card-pallets"] = "Card pallets (QR migration)",
     };
 
     async Task<List<Dictionary<string, object?>>> ExportRows(string name, string? pl)
     {
         switch (name)
         {
+            case "new-pallets" or "card-pallets":
+            {
+                var q = db.Pallets.Where(x => x.CardNo != null);
+                q = name == "new-pallets" ? q.Where(x => x.RegState == "PENDING") : q.Where(x => x.RegState != "REJECTED");
+                if (pl != null) q = q.Where(x => x.HomePlant == pl || x.LocationPlant == pl);
+                return (await q.OrderBy(x => x.HomePlant).ThenBy(x => x.CardNo).ToListAsync()).Select(x => new Dictionary<string, object?>
+                {
+                    ["card_no"] = x.CardNo, ["pallet_key"] = x.PalletNo, ["state"] = x.RegState switch { "PENDING" => "waiting", "CARD" => "card only", "TAGGED" => "QR tracked", _ => x.RegState },
+                    ["qr"] = x.CurrentTag, ["owner_plant"] = x.HomePlant, ["at_plant"] = x.LocationPlant, ["type"] = x.PalletType, ["status"] = x.Status, ["zone"] = x.Zone,
+                    ["scans"] = x.SeenCount, ["first_seen"] = x.FirstSeenAt, ["updated"] = x.UpdatedAt,
+                }).ToList();
+            }
             case "pallets":
             {
                 var q = db.Pallets.AsQueryable(); if (pl != null) q = q.Where(x => x.HomePlant == pl || x.LocationPlant == pl);

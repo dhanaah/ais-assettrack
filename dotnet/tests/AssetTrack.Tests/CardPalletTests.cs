@@ -144,6 +144,6 @@ public class CardPalletTests : IDisposable
         var mig = (await J(await Send(HttpMethod.Get, "/api/v1/reports/qr-migration", hht: false))).EnumerateArray().ToDictionary(x => x.GetProperty("plant").GetString()!);
         Assert.Equal(1, mig["AAC"].GetProperty("qr_tracked").GetInt32());        // XY77
         Assert.Equal(1, mig["AAC"].GetProperty("card_only").GetInt32());         // RW2336 after unbind
-        Assert.Equal(1, mig["ASP"].GetProperty("card_only").GetInt32());         // RW2337
+        Assert.False(mig.ContainsKey("ASP"));                                      // this user works for AAC: other plants not shown
     }
 }

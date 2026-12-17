@@ -1,6 +1,7 @@
 // Pallet timeline: every movement newest first, plus holding days at the customer. Developed by RYZ Systems
 import { useEffect, useState } from 'react';
 import { api, Json, fmt, daysSince } from '../api';
+import { toast } from '../App';
 import type { Nav } from '../App';
 import { statusBadge } from './Pallets';
 
@@ -39,7 +40,13 @@ export default function Timeline({ palletNo, nav }: { palletNo?: string; nav: Na
     {err && <div className="card err">{err}</div>}
     {!palletNo ? null : !d ? (!err && <div className="empty">Loading…</div>) : <div className="grid g2">
       <div className="card">
-        <h2>Pallet {p.pallet_no} {statusBadge(p.status)}{atCust && <span className="b violet">{days} days</span>}</h2>
+        <h2>Pallet {p.pallet_no} {statusBadge(p.status)}{atCust && <span className="b violet">{days} days</span>}
+          {p.card_no && <span className={'b ' + (p.reg_state === 'TAGGED' ? 'green' : p.reg_state === 'PENDING' ? 'amber' : 'grey')} title="Pallet first seen by the number on its pallet card">
+            card {p.card_no} · {p.reg_state === 'TAGGED' ? 'QR locked' : p.reg_state === 'PENDING' ? 'waiting' : p.reg_state === 'CARD' ? 'no QR yet' : p.reg_state}</span>}
+          <span style={{ flex: 1 }} />
+          {p.card_no && p.current_tag && <button className="btn ghost" style={{ color: 'var(--red)' }} title="Admin only: remove the QR from this card pallet (e.g. label damaged / on the wrong pallet). Logged with the reason."
+            onClick={() => { const reason = prompt(`Unbind QR ${p.current_tag} from card pallet ${p.card_no}? Reason (logged):`); if (!reason) return;
+              api(`/pallets/${encodeURIComponent(p.pallet_no)}/unbind`, { method: 'POST', body: { reason } }).then(() => api(`/pallets/${encodeURIComponent(p.pallet_no)}`)).then(r => { toast('QR unbound'); setD(r); }).catch(e => toast(e.message, true)); }}>Unbind QR</button>}</h2>
         <div className="sub">Type {p.pallet_type ?? '-'} · home {p.home_plant}{p.location_plant && p.location_plant !== p.home_plant ? ' · now at ' + p.location_plant : ''}{p.current_tag ? ' · tag ' + p.current_tag : ''} · {p.load_state ?? ''} · zone {p.zone ?? '-'} · every movement, newest first</div>
         {d.other_plant ? <div className="empty">This pallet belongs to another plant - its history is shown only to that plant and central users.</div>
           : hist.length === 0 ? <div className="empty">No movements recorded yet</div>
