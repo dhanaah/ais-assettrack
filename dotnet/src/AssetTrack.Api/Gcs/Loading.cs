@@ -51,7 +51,8 @@ public class Loading(AppDb db, PdiMatch match, ServerOptions opt, AssetTrack.Api
         var s = scanned.Trim();
         if (s.StartsWith('{') && ParsePalletQr(s) is { } q) s = q.PalletNo;
         if (await db.Tags.FindAsync(s) is { PalletNo: { } tp }) return await db.Pallets.FindAsync(tp);     // tag master first (as resolve_tag)
-        return await db.Pallets.FindAsync(s) ?? await db.Pallets.FirstOrDefaultAsync(x => x.CurrentTag == s);
+        return await db.Pallets.FindAsync(s) ?? await db.Pallets.FirstOrDefaultAsync(x => x.CurrentTag == s)
+               ?? await AssetTrack.Api.Pallets.CardPallets.BindByLabel(db, s, null);      // first scan of the QR of a card pallet: bind + lock
     }
 
     public async Task<Pallet?> RegisterFromQr(QrInfo info, string plant, string user)

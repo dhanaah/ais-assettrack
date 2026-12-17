@@ -10,6 +10,7 @@ public static class Seed
     public static async Task Run(AppDb db, ServerOptions opt)
     {
         await db.Database.EnsureCreatedAsync();
+        await SchemaUpgrade.Run(db);              // new columns on a database made by an earlier release
         foreach (var (code, r) in Perms.RoleSeed)
             if (await db.Roles.FindAsync(code) is null)
                 db.Roles.Add(new Role { Code = code, Name = r.Name, Scope = r.Scope,

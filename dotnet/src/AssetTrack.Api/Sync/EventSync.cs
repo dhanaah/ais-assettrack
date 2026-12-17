@@ -50,12 +50,12 @@ public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock, Pdi pd
                 try
                 {
                     (status, msg) = await Apply(p, e);
-                    if (status == "REJECTED") { await tx.RollbackAsync(); db.ChangeTracker.Clear(); }
+                    if (status == "REJECTED") { await tx.RollbackAsync(); db.ChangeTracker.Clear(); await BindOnly(e); }
                     else { await db.SaveChangesAsync(); await tx.CommitAsync(); }
                 }
                 catch (Exception x)
                 {
-                    await tx.RollbackAsync(); db.ChangeTracker.Clear();
+                    await tx.RollbackAsync(); db.ChangeTracker.Clear(); await BindOnly(e);
                     (status, msg) = x switch
                     {
                         ApiError a => ("REJECTED", a.Message),
@@ -81,6 +81,19 @@ public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock, Pdi pd
             results.Add(new { e.event_id, status, result = msg });
         }
         return new { results, server_time = DateTime.UtcNow.ToString("o") };
+    }
+
+    /// <summary>A refused scan still keeps the first-scan binding of a card pallet to its QR label (the label is physically on that pallet)</summary>
+    async Task BindOnly(EventIn e)
+    {
+        try
+        {
+            foreach (var k in new[] { "scanned", "pallet", "tag" })
+                if (S(e.payload, k) is { } v && Loading.ParsePalletQr(v) is { } q && await db.Pallets.FindAsync(q.PalletNo) is null
+                    && !await db.Pallets.AnyAsync(x => x.CurrentTag == q.PalletNo) && await CardPallets.BindByLabel(db, q.PalletNo, null) != null)
+                    await db.SaveChangesAsync();
+        }
+        catch (Exception) { db.ChangeTracker.Clear(); }
     }
 
     static string? S(JsonObject pl, string k) => pl[k]?.ToString() is { Length: > 0 } v ? v : null;
@@ -145,11 +158,14 @@ public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock, Pdi pd
                 var card = await zones.Card(sc);
                 if (B(pl, "strict"))                       // HHT 2.20+: Yard routes = pallet QR, FGWH / Packing routes = pallet card
                 {
-                    if (empty && card != null) throw new ApiError(400, "Empty pallet move: scan the pallet QR, not the pallet card");
-                    if (!empty && card is null)
+                    if (empty && (card != null || CardPallets.Parse(sc) != null)) throw new ApiError(400, "Empty pallet move: scan the pallet QR, not the pallet card");
+                    if (!empty && card is null && CardPallets.Parse(sc) is null)
                         throw new ApiError(400, await zones.IsPalletQr(sc) ? "Loaded pallet move: scan the pallet card (not the pallet QR)" : $"Pallet card {(sc.Length > 40 ? sc[..40] : sc)} not known - upload the WMS stock");
                 }
-                var pal = await loading.Resolve(sc) ?? (card?.PalletNo is { } cp ? await db.Pallets.FindAsync(cp) : null) ?? throw new ApiError(400, $"Unknown pallet / LPN {sc}");
+                var pal = await loading.Resolve(sc) ?? (card?.PalletNo is { } cp ? await db.Pallets.FindAsync(cp) : null)
+                          ?? (empty ? null : await CardPallets.FromCard(db, sc, plant, to == "FGWH" ? "PRODUCTION" : "FGWH", p.User.UserId, e.device_id, $"move to {to}"))
+                          ?? throw new ApiError(400, $"Unknown pallet / LPN {sc}");
+                if (card != null && card.PalletNo is null && pal.CardNo != null) card.PalletNo = pal.PalletNo;
                 if ((pal.Zone ?? "") == "FGWH" && to == "PRODUCTION") p.RequireAny("INTERNAL_MOVE", "MOVE_FG_TO_PRODUCTION");   // the real route decides
                 var (msg, alerts) = await zones.Move(pal, to, plant, S(pl, "load"), p.User.UserId, e.device_id, e.event_id, S(pl, "remarks"));
                 return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg + (alerts.Count > 0 ? " | ⚠ " + string.Join(" | ", alerts) : ""));
@@ -173,6 +189,32 @@ public class EventSync(AppDb db, Loading loading, Zones zones, Dock dock, Pdi pd
                 else pal = await loading.Resolve(sc) ?? throw new ApiError(400, $"Unknown pallet {sc}");
                 var (msg, alerts) = await zones.ReceiveFromPlant(pal, zone, plant, p.User.UserId, e.device_id, e.event_id, S(pl, "ref"));
                 return (alerts.Count > 0 ? "EXCEPTION" : "APPLIED", msg + (alerts.Count > 0 ? " | ⚠ " + string.Join(" | ", alerts) : ""));
+            }
+            case "PALLET_BIND":                       // Tag a pallet (exceptions): QR tag / label + pallet card -> bound and locked
+            {
+                p.RequireAny("TAG_REPLACE_REQUEST", "YARD_SCAN");
+                var tag = (S(pl, "tag") ?? throw new ApiError(400, "Missing field 'tag'")).Trim();
+                var cardScan = S(pl, "card") ?? throw new ApiError(400, "Missing field 'card'");
+                if (CardPallets.Parse(cardScan) is null) throw new ApiError(400, "Scan a code of the pallet card (pallet number not found in it)");
+                var cpal = (await CardPallets.FromCard(db, cardScan, plant, "YARD", p.User.UserId, e.device_id, "tagging"))!;
+                var label = Loading.ParsePalletQr(tag); var tno = label?.PalletNo ?? tag.ToUpperInvariant();
+                if (cpal.CurrentTag != null)
+                    return cpal.CurrentTag == tno ? ("APPLIED", $"{cpal.CardNo} already bound to {tno}")
+                        : throw new ApiError(400, $"{cpal.CardNo} is locked to QR {cpal.CurrentTag} - only an admin can unbind it (console, with a reason)");
+                if (label != null)
+                {
+                    if (await db.Pallets.FindAsync(tno) is { } other && other.PalletNo != cpal.PalletNo) throw new ApiError(400, $"QR {tno} is already registered as its own pallet - ask the admin to merge");
+                    if (await db.Pallets.AnyAsync(x => x.CurrentTag == tno)) throw new ApiError(400, $"QR {tno} is already bound to another pallet");
+                    CardPallets.Bind(db, cpal, tno, p.User.UserId, "TAG_SCREEN");
+                }
+                else
+                {
+                    await PalletRules.AssignTag(db, cpal, tno, p.User.UserId, "TAG_SCREEN");
+                    cpal.RegState = "TAGGED";
+                    db.PalletHistory.Add(new PalletHistory { PalletNo = cpal.PalletNo, EventType = "QR_BIND", PlantCode = plant, UserId = p.User.UserId, DeviceId = e.device_id,
+                        EventId = e.event_id, Remarks = $"card pallet {cpal.CardNo} bound to tag {tno} - locked" });
+                }
+                return ("APPLIED", $"{cpal.CardNo} bound to {tno} - now QR tracked");
             }
             case "TAG_REPLACE_REQ":
             {

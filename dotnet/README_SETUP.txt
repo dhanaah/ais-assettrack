@@ -1,6 +1,6 @@
 AIS AssetTrack - .NET 10 edition - app server setup                         Developed by RYZ Systems
 =====================================================================================================
-Version 2.0.0-alpha.40 (HHT app included; HHT setup QR uses port 8101)
+Version 2.0.0-alpha.41 (HHT 2.25.0 included; moving to QR slowly - pallets known by their pallet card)
 
 FRESH INSTALL (nothing else needed - no Python)
 1. Unzip this package on the app server, e.g.  D:\AssetTrack_NET
@@ -113,3 +113,18 @@ What's new in 2.0.0-alpha.40
 - Fixed: the HHT setup QR (sign-in page > HHT setup QR) listed ports 80 / 8001-8003, not 8101 where this server runs.
   It now lists the port the server really answers on (also in the customer HHT pairing QR)
 - HHT 2.24.0: also tries port 8101 when only the server name is typed
+
+What's new in 2.0.0-alpha.41  -  moving to the pallet QR slowly
+- Pallets without a QR label are tracked by the PALLET NO on their pallet card (e.g. RW2336). Any of the 3 card codes works.
+  Numbers repeat across plants, so a card pallet is "plant + number" (AAC-RW2336). Format: 1-4 letters + 1-6 digits.
+- Card scans accepted at FGWH receipt (Production -> FGWH and FGWH moves) and at dock loading. A new number creates the pallet
+  as "waiting" - console: Masters > New pallets. Plant and type are filled in automatically (type = letters of the number,
+  e.g. RW, when that type exists; otherwise the central default type) and can be changed before Confirm. Typing slips
+  (RW23360 next to RW2336) are flagged; Reject (with a reason) closes them.
+- The first scan of a pallet's QR label anywhere (AIS-AAC-RW-02336-...) binds it to card pallet RW2336 - automatic, no extra step.
+  From then on it is LOCKED: at the dock, a pallet card and a QR of different pallets is refused as MISMATCH.
+  Only an admin can unbind (Pallets > Unbind, reason logged).
+- HHT "Tag a pallet" (Yard): scan the QR, then the pallet card - for pallets whose label number does not match the card.
+- Pallet types: tick "Default type" on one type (Masters > Pallet types) - the central default for new card pallets.
+- Report "QR migration": per plant, QR tracked / card only / waiting, and the % QR tracked - the weekly progress number.
+- Database: 4 columns added to pallets and 1 to pallet_types automatically at start (nothing removed or changed).

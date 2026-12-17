@@ -181,6 +181,8 @@ public class PalletType
     public bool Active { get; set; } = true;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public string? Notes { get; set; }
+    /// <summary>The central default type for pallets first seen on a pallet card whose letters are not a known type</summary>
+    public bool? IsDefault { get; set; }
 }
 
 public class Pallet
@@ -206,6 +208,13 @@ public class Pallet
     public DateTime? DiscontinuedAt { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public string? Notes { get; set; }
+    /// <summary>Pallet number printed on the pallet card (RW2336) - set for pallets first seen by their card</summary>
+    public string? CardNo { get; set; }
+    /// <summary>null = registered the normal way; PENDING = seen on a pallet card, waiting for confirmation;
+    /// CARD = confirmed, no QR yet; TAGGED = card pallet bound to its QR (locked)</summary>
+    public string? RegState { get; set; }
+    public int? SeenCount { get; set; }
+    public DateTime? FirstSeenAt { get; set; }
 }
 
 public class PalletHistory

@@ -8,7 +8,7 @@ namespace AssetTrack.Api.Endpoints;
 public record TransporterIn(string code, string name, string? gstin, string? contact_name, string? contact_mobile, string? email,
     string? plant_codes, string? vehicles, bool active = true, string? notes = null);
 public record PalletTypeIn(string code, string? description, string? hsn, double? value, int? length_mm, int? width_mm, int? height_mm,
-    double? weight_kg, string? colour, string? material, bool active = true, string? notes = null);
+    double? weight_kg, string? colour, string? material, bool active = true, string? notes = null, bool? is_default = null);
 public record PalletIn(string? pallet_no, string home_plant, string? pallet_type, string? size, decimal? tare_kg, string? tag_no,
     DateTime? purchase_date, string? notes);
 
@@ -75,6 +75,12 @@ public static class PalletEndpoints
             obj.Description = body.description; obj.Hsn = body.hsn; obj.Value = body.value; obj.LengthMm = body.length_mm;
             obj.WidthMm = body.width_mm; obj.HeightMm = body.height_mm; obj.WeightKg = body.weight_kg; obj.Colour = body.colour;
             obj.Material = body.material; obj.Active = body.active; obj.Notes = body.notes; obj.UpdatedAt = DateTime.UtcNow;
+            if (body.is_default == true)               // one central default type: the one marked last
+            {
+                foreach (var o in await db.PalletTypes.Where(x => x.IsDefault == true && x.Code != code).ToListAsync()) o.IsDefault = false;
+                obj.IsDefault = true;
+            }
+            else if (body.is_default == false) obj.IsDefault = false;
             auth.Audit(p, "PALLET_TYPE_UPSERT", "pallet_type", code, ctx, oldValue: old, newValue: body);
             await db.SaveChangesAsync();
             return Results.Ok(Row.Of(obj));

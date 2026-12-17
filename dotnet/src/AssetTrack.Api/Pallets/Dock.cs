@@ -146,6 +146,11 @@ public class Dock(AppDb db, Loading loading, Zones zones)
             l = new Lpn { LpnNo = lno.Length > 40 ? lno[..40] : lno, PlantCode = plant, PartNo = "?", Qty = 0, Subinventory = "GCS" };
             db.Lpns.Add(l); kind = "LPN";
         }
+        if (pal is null && palletScan is null && await CardPallets.FromCard(db, scanned, plant, "FGWH", user, device, "dock") is { } cpal)
+        {                                             // pallet without QR yet: the pallet number on its card is the pallet
+            pal = cpal; kind ??= "PALLET";
+            if (l != null && l.PalletNo is null) l.PalletNo = cpal.PalletNo;
+        }
         if (kind == "LPN" && IsGcs(k))               // check against the part cards listed in the GCS file
         {
             var exp = db.GcsLpns.Where(x => x.PicklistNo == k.PicklistNo);
@@ -173,6 +178,8 @@ public class Dock(AppDb db, Loading loading, Zones zones)
         if (palletScan != null)                        // operator scanned both: links the LPN to the pallet
         {
             var (k2, l2, p2) = await ResolveAny(palletScan);
+            if (k2 == "PALLET" && CardPallets.Parse(scanned) is { } ci && (await CardPallets.Existing(db, ci, plant)).Pal is { } cardPal
+                && CardPallets.Mismatch(cardPal, p2!) is { } mm) throw new ApiError(400, mm);       // the lock
             if (kind == "PALLET" && k2 == "LPN") { kind = "LPN"; l = l2; }
             else if (k2 == "PALLET")
             {
